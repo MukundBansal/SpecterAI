@@ -5,6 +5,16 @@
   --text: #e8e9ec;
   --text-dim: #9aa0ac;
   --accent: #6c5ce7;
+
+  /* Landing page palette */
+  --cream: #F2EBE1;
+  --cream-light: #FAF7F2;
+  --ink: #1B1815;
+  --ink-soft: #4A4540;
+  --terracotta: #C45A3C;
+  --terracotta-light: rgba(196, 90, 60, 0.12);
+  --sand: #D4A96A;
+  --sand-light: rgba(212, 169, 106, 0.15);
 }
 
 * { box-sizing: border-box; }

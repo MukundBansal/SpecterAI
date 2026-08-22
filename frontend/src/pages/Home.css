@@ -1,0 +1,811 @@
+/* ============================================================
+   SpecterAI — Landing Page Styles
+   Matching Ofspace Dribbble reference exactly.
+   ============================================================ */
+
+/* ---- Reset & Base ---- */
+.landing {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.landing h1,
+.landing h2,
+.landing h3 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0;
+}
+
+/* ================================================================
+   NAVBAR — logo left, text links, round dark circle CTA button
+   ================================================================ */
+.landing-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 56px;
+  background: transparent;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.landing-nav.scrolled {
+  background: rgba(242, 235, 225, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 1px 0 rgba(27, 24, 21, 0.06);
+}
+
+.nav-logo {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+}
+
+.nav-link {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.nav-link:hover {
+  color: var(--terracotta);
+}
+
+/* Round circle CTA — matching reference exactly */
+.nav-cta-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  font-size: 8px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  cursor: pointer;
+  border: none;
+  transition: background 0.25s ease, transform 0.2s ease;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.nav-cta-circle:hover {
+  background: var(--terracotta);
+  transform: scale(1.05);
+}
+
+/* ================================================================
+   HERO — Matching the Ofspace hero layout exactly
+   Large headline left, terracotta circle with statue right,
+   golden blob, "SPECTER" watermark
+   ================================================================ */
+.hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 120px 56px 80px;
+  overflow: hidden;
+  gap: 40px;
+}
+
+/* Large watermark text behind hero */
+.hero-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(120px, 18vw, 280px);
+  font-weight: 700;
+  color: var(--terracotta);
+  opacity: 0.07;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 0;
+  user-select: none;
+}
+
+/* Golden/sand organic blob — teardrop shape like reference */
+.hero-blob-sand {
+  position: absolute;
+  left: 28%;
+  bottom: 6%;
+  width: clamp(140px, 16vw, 240px);
+  height: clamp(180px, 20vw, 300px);
+  background: var(--sand);
+  opacity: 0.35;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 60% 40% 50% 50% / 70% 50% 50% 30%;
+}
+
+.hero-left {
+  flex: 1;
+  position: relative;
+  z-index: 2;
+  max-width: 520px;
+}
+
+.hero-left h1 {
+  font-size: clamp(40px, 5.5vw, 72px);
+  line-height: 1.05;
+  margin-bottom: 40px;
+}
+
+/* "HIRE EXPERT ——" style CTA button matching reference */
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--ink);
+  border: none;
+  border-radius: 100px;
+  padding: 14px 28px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.3s ease;
+}
+
+.hero-cta:hover {
+  background: var(--terracotta);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(196, 90, 60, 0.2);
+}
+
+.hero-cta-line {
+  display: inline-block;
+  width: 32px;
+  height: 1.5px;
+  background: currentColor;
+}
+
+.hero-small-text {
+  margin-top: 60px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  max-width: 320px;
+}
+
+/* Hero right — terracotta circle with statue image */
+.hero-right {
+  flex: 1;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero-circle-wrapper {
+  position: relative;
+  width: clamp(320px, 36vw, 520px);
+  height: clamp(320px, 36vw, 520px);
+}
+
+/* Large terracotta circle — OPAQUE like reference */
+.hero-circle {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--terracotta);
+  opacity: 0.85;
+  z-index: 0;
+}
+
+.hero-statue-img {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 110%;
+  width: auto;
+  z-index: 1;
+  object-fit: contain;
+  filter: contrast(1.05);
+  mix-blend-mode: multiply;
+}
+
+.hero-right-text {
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  max-width: 260px;
+  text-align: left;
+  margin-top: 24px;
+  align-self: flex-end;
+}
+
+/* ================================================================
+   QUOTE / TAGLINE BAND
+   ================================================================ */
+.quote-band {
+  text-align: center;
+  padding: 72px 56px;
+  background: var(--cream-light);
+  border-top: 1px solid rgba(27, 24, 21, 0.06);
+  border-bottom: 1px solid rgba(27, 24, 21, 0.06);
+}
+
+.quote-band h2 {
+  font-size: clamp(22px, 2.8vw, 36px);
+  font-weight: 600;
+  max-width: 700px;
+  margin: 0 auto;
+  line-height: 1.3;
+}
+
+/* ================================================================
+   MODULE CARDS — 3 cards below quote, with round icon circles
+   Matching Business Law / Criminal Law / Family Law pattern
+   ================================================================ */
+.module-cards {
+  display: flex;
+  justify-content: center;
+  gap: 60px;
+  padding: 80px 56px 100px;
+  background: var(--cream-light);
+  border-bottom: 1px solid rgba(27, 24, 21, 0.06);
+}
+
+.module-card-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 240px;
+}
+
+.module-icon-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--terracotta) 0%, #d4734e 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 16px rgba(196, 90, 60, 0.2);
+}
+
+.module-icon-circle svg {
+  width: 28px;
+  height: 28px;
+  color: #fff;
+}
+
+.module-card-item h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.module-card-item p {
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ================================================================
+   SERVICE SECTION — "We are Ready to Provide Best service"
+   Terracotta circle with gavel image left, features right
+   ================================================================ */
+.service-section {
+  display: flex;
+  align-items: center;
+  gap: 80px;
+  padding: 100px 56px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.service-visual {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.service-circle-wrapper {
+  position: relative;
+  width: clamp(280px, 30vw, 420px);
+  height: clamp(280px, 30vw, 420px);
+}
+
+.service-circle {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--terracotta);
+  opacity: 0.85;
+  z-index: 0;
+}
+
+.service-img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 85%;
+  height: 85%;
+  object-fit: cover;
+  border-radius: 50%;
+  z-index: 1;
+  mix-blend-mode: multiply;
+}
+
+/* Small sand blob accent on service section */
+.service-blob-sand {
+  position: absolute;
+  right: -30px;
+  top: -20px;
+  width: 100px;
+  height: 120px;
+  background: var(--sand);
+  opacity: 0.3;
+  border-radius: 60% 40% 50% 50% / 70% 50% 50% 30%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.service-content {
+  flex: 1;
+  max-width: 480px;
+}
+
+.service-label {
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--terracotta);
+  margin-bottom: 16px;
+  display: block;
+}
+
+.service-content h2 {
+  font-size: clamp(28px, 3.2vw, 44px);
+  margin-bottom: 32px;
+  line-height: 1.1;
+}
+
+.service-points {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.service-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.service-point-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--terracotta);
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.service-point-text h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: var(--ink);
+}
+
+.service-point-text p {
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ================================================================
+   CTA SECTION — "If you are in trouble our lawyers can guide you"
+   Image left in circle, text + CTA right
+   ================================================================ */
+.cta-section {
+  display: flex;
+  align-items: center;
+  gap: 80px;
+  padding: 100px 56px;
+  max-width: 1200px;
+  margin: 0 auto;
+  position: relative;
+}
+
+/* Large faded watermark behind CTA section */
+.cta-watermark {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(80px, 12vw, 200px);
+  font-weight: 700;
+  color: var(--terracotta);
+  opacity: 0.05;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+  z-index: 0;
+  user-select: none;
+}
+
+.cta-visual {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cta-circle-wrapper {
+  position: relative;
+  width: clamp(280px, 30vw, 420px);
+  height: clamp(280px, 30vw, 420px);
+}
+
+.cta-circle {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--terracotta);
+  opacity: 0.85;
+  z-index: 0;
+}
+
+.cta-statue-img {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 110%;
+  width: auto;
+  z-index: 1;
+  object-fit: contain;
+  filter: contrast(1.05);
+  mix-blend-mode: multiply;
+}
+
+.cta-content {
+  flex: 1;
+  max-width: 480px;
+  position: relative;
+  z-index: 2;
+}
+
+.cta-content h2 {
+  font-size: clamp(28px, 3.2vw, 44px);
+  margin-bottom: 20px;
+  line-height: 1.1;
+}
+
+.cta-content p {
+  font-size: 15px;
+  color: var(--ink-soft);
+  line-height: 1.7;
+  margin-bottom: 32px;
+}
+
+.cta-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--ink);
+  border: none;
+  border-radius: 100px;
+  padding: 14px 28px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.3s ease;
+}
+
+.cta-button:hover {
+  background: var(--terracotta);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(196, 90, 60, 0.2);
+}
+
+/* ================================================================
+   REMAINING MODULES GRID — lighter grid section
+   ================================================================ */
+.modules-grid-section {
+  padding: 80px 56px 100px;
+  background: var(--cream-light);
+  border-top: 1px solid rgba(27, 24, 21, 0.06);
+}
+
+.modules-grid-header {
+  text-align: center;
+  margin-bottom: 48px;
+}
+
+.modules-grid-header h2 {
+  font-size: clamp(24px, 2.8vw, 38px);
+  margin-bottom: 8px;
+}
+
+.modules-grid-header p {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.modules-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.module-grid-card {
+  background: var(--cream);
+  border-radius: 16px;
+  padding: 28px 24px;
+  border-left: 3px solid var(--terracotta);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.module-grid-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 32px rgba(27, 24, 21, 0.08);
+}
+
+.module-grid-card h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+.module-grid-card p {
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ================================================================
+   FOOTER — matching reference footer
+   ================================================================ */
+.landing-footer {
+  padding: 48px 56px;
+  border-top: 1px solid rgba(27, 24, 21, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.footer-logo {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--ink);
+}
+
+.footer-links {
+  display: flex;
+  gap: 32px;
+}
+
+.footer-link {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.footer-link:hover {
+  color: var(--ink);
+}
+
+.footer-copy {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* ================================================================
+   SCROLL REVEAL ANIMATIONS
+   ================================================================ */
+.reveal {
+  opacity: 0;
+  transform: translateY(36px);
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal.revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-delay-1 { transition-delay: 0.1s; }
+.reveal-delay-2 { transition-delay: 0.2s; }
+.reveal-delay-3 { transition-delay: 0.3s; }
+
+/* ================================================================
+   RESPONSIVE
+   ================================================================ */
+@media (max-width: 1024px) {
+  .modules-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .module-cards {
+    gap: 40px;
+  }
+}
+
+@media (max-width: 768px) {
+  .landing-nav {
+    padding: 16px 24px;
+  }
+
+  .nav-links {
+    gap: 16px;
+  }
+
+  .nav-link {
+    display: none;
+  }
+
+  .nav-cta-circle {
+    width: 44px;
+    height: 44px;
+    font-size: 7px;
+  }
+
+  .hero {
+    flex-direction: column;
+    padding: 120px 24px 60px;
+    gap: 40px;
+    min-height: auto;
+  }
+
+  .hero-left {
+    max-width: 100%;
+  }
+
+  .hero-right {
+    align-items: center;
+  }
+
+  .hero-circle-wrapper {
+    width: 280px;
+    height: 280px;
+  }
+
+  .hero-right-text {
+    align-self: center;
+    text-align: center;
+  }
+
+  .hero-blob-sand {
+    left: 50%;
+    bottom: auto;
+    top: 50%;
+    opacity: 0.2;
+  }
+
+  .hero-watermark {
+    font-size: 80px;
+  }
+
+  .quote-band {
+    padding: 48px 24px;
+  }
+
+  .module-cards {
+    flex-direction: column;
+    align-items: center;
+    padding: 60px 24px;
+    gap: 40px;
+  }
+
+  .service-section {
+    flex-direction: column;
+    padding: 60px 24px;
+    gap: 40px;
+  }
+
+  .service-circle-wrapper {
+    width: 260px;
+    height: 260px;
+  }
+
+  .cta-section {
+    flex-direction: column;
+    padding: 60px 24px;
+    gap: 40px;
+  }
+
+  .cta-circle-wrapper {
+    width: 260px;
+    height: 260px;
+  }
+
+  .modules-grid-section {
+    padding: 60px 24px;
+  }
+
+  .modules-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-footer {
+    padding: 32px 24px;
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+  }
+
+  .footer-links {
+    gap: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-left h1 {
+    font-size: 34px;
+  }
+
+  .hero-circle-wrapper {
+    width: 240px;
+    height: 240px;
+  }
+}
