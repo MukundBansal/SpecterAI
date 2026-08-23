@@ -191,15 +191,17 @@
 /* ---- Statue image — centered, overlapping the circle ---- */
 .hero-statue {
   position: absolute;
-  top: 6%;
-  left: 40%;
-  width: clamp(320px, 34vw, 500px);
-  height: auto;
+  top: -8%;
+  left: 35%;
+  width: clamp(500px, 55vw, 800px);
+  height: clamp(650px, 70vw, 1000px);
   z-index: 4;
-  pointer-events: none;
-  object-fit: contain;
-  mix-blend-mode: multiply;
   filter: drop-shadow(0 8px 32px rgba(27, 24, 21, 0.15));
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hero-statue:hover {
+  transform: scale(1.08);
 }
 
 /* ---- Small gavel image — bottom right accent ---- */
@@ -548,14 +550,18 @@
 
 .cta-statue-img {
   position: absolute;
-  bottom: -10%;
+  bottom: -20%;
   left: 50%;
   transform: translateX(-50%);
-  height: 115%;
-  width: auto;
+  height: 165%;
+  width: 165%;
   z-index: 1;
-  object-fit: contain;
   filter: drop-shadow(0 4px 16px rgba(27, 24, 21, 0.12));
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cta-statue-img:hover {
+  transform: translateX(-50%) scale(1.08);
 }
 
 .cta-content {
