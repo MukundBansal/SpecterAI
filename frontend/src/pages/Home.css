@@ -49,7 +49,7 @@
 }
 
 /* ================================================================
-   NAVBAR — Exact match: logo left, links center-right, circle CTA
+   NAVBAR — logo left, links center, pill CTA right
    ================================================================ */
 .landing-nav {
   position: fixed;
@@ -59,16 +59,19 @@
   z-index: 100;
   display: flex;
   align-items: center;
-  padding: 24px 56px;
-  background: transparent;
+  justify-content: space-between;
+  padding: 0 56px;
+  height: 64px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid rgba(27, 24, 21, 0.06);
   transition: background 0.3s ease, box-shadow 0.3s ease;
 }
 
 .landing-nav.scrolled {
-  background: rgba(242, 235, 225, 0.95);
+  background: rgba(242, 235, 225, 0.97);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 1px 0 rgba(27, 24, 21, 0.06);
+  box-shadow: 0 2px 12px rgba(27, 24, 21, 0.06);
 }
 
 .nav-logo {
@@ -77,14 +80,16 @@
   font-size: 22px;
   color: var(--ink);
   text-decoration: none;
-  letter-spacing: -0.01em;
-  margin-right: auto;
+  letter-spacing: 0.02em;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: 48px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .nav-link {
@@ -93,11 +98,10 @@
   font-size: 12px;
   font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   color: var(--ink);
   text-decoration: none;
   transition: color 0.2s ease;
-  padding-top: 8px;
 }
 
 /* Active nav link — terracotta color + vertical accent line above */
@@ -121,33 +125,31 @@
   color: var(--terracotta);
 }
 
-/* Round circle "SIGN UP" button — exact match */
-.nav-cta-circle {
-  display: flex;
+/* Rounded pill "GET STARTED" button */
+.nav-cta-pill {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--ink);
+  padding: 10px 28px;
+  border-radius: 100px;
+  background: var(--accent-gold);
   color: #fff;
   font-family: 'Inter', sans-serif;
-  font-size: 8px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-decoration: none;
   cursor: pointer;
   border: none;
   transition: background 0.25s ease, transform 0.2s ease;
-  line-height: 1.2;
-  text-align: center;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
-.nav-cta-circle:hover {
-  background: var(--terracotta);
-  transform: scale(1.06);
+.nav-cta-pill:hover {
+  background: #2a1c14;
+  transform: scale(1.04);
 }
 
 /* ================================================================
@@ -195,7 +197,7 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-primary);
-  margin: 0 0 20px 0;
+  margin: 0 0 40px 0;
 }
 
 /* ---- Center stage — container for frame + statue ---- */
@@ -204,7 +206,7 @@
   width: clamp(380px, 42vw, 580px);
   height: clamp(550px, 58vw, 800px);
   z-index: 4;
-  margin-top: -10px;
+  margin-top: 20px;
   margin-bottom: 10px;
 }
 
@@ -212,7 +214,7 @@
 /* ---- 3D Statue — fills the stage, overflows top ---- */
 .hero-statue {
   position: absolute;
-  top: -15%;
+  top: -5%;
   left: -5%;
   width: 110%;
   height: 115%;
@@ -765,10 +767,9 @@
     display: none;
   }
 
-  .nav-cta-circle {
-    width: 46px;
-    height: 46px;
-    font-size: 7px;
+  .nav-cta-pill {
+    padding: 8px 20px;
+    font-size: 10px;
   }
 
   .hero {

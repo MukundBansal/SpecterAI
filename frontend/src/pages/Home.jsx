@@ -72,16 +72,16 @@ export default function Home() {
     <div className="landing">
       {/* ---- NAVBAR ---- */}
       <nav className={`landing-nav${navScrolled ? " scrolled" : ""}`}>
-        <Link to="/" className="nav-logo">Specter_AI</Link>
+        <Link to="/" className="nav-logo">Floristy</Link>
         <div className="nav-links">
           <a href="#hero" className="nav-link active">Home</a>
-          <a href="#services" className="nav-link">About Us</a>
-          <a href="#features" className="nav-link">Features</a>
-          <a href="#contact" className="nav-link">Contact Us</a>
-          <Link to="/assistant" className="nav-cta-circle">
-            SIGN<br />UP
-          </Link>
+          <a href="#services" className="nav-link">About</a>
+          <a href="#features" className="nav-link">Terms</a>
+          <a href="#contact" className="nav-link">Contact</a>
         </div>
+        <Link to="/assistant" className="nav-cta-pill">
+          GET STARTED
+        </Link>
       </nav>
 
       {/* ---- HERO ---- */}
