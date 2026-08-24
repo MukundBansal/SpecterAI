@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import "@google/model-viewer";
 import "./Home.css";
 
 /* ---- SVG Icons for module cards ---- */
@@ -87,57 +86,46 @@ export default function Home() {
 
       {/* ---- HERO ---- */}
       <section className="hero" id="hero">
-        {/* Background elements */}
+        {/* Background watermark */}
         <div className="hero-watermark" aria-hidden="true">LAWYER</div>
-        <div className="hero-terra-circle" aria-hidden="true" />
-        <div className="hero-blob-sand" aria-hidden="true" />
 
-        {/* Statue 3D model — overlapping the circle */}
-        <model-viewer
-          src="/lady_justice.glb"
-          alt="Lady Justice 3D statue"
-          className="hero-statue"
-          orientation="0 0 90deg"
-          camera-orbit="180deg 75deg 105%"
-          interaction-prompt="none"
-          shadow-intensity="1"
-          exposure="1.2"
-        ></model-viewer>
+        {/* Centered heading */}
+        <h1 className="hero-heading">
+          High Quality Legal<br />
+          Intelligence
+        </h1>
 
-        {/* Small gavel accent — bottom right */}
-        <img
-          src="/feature-gavel.jpg"
-          alt="Gavel"
-          className="hero-gavel"
-        />
+        {/* Center stage — statue */}
+        <div className="hero-stage">
+          <img
+            src="/lady_justice.png"
+            alt="Lady Justice statue"
+            className="hero-statue"
+          />
+        </div>
 
-        {/* Left column */}
+        {/* Left side content */}
         <div className="hero-left">
-          <h1>
-            We Specialise<br />
-            In All Aspects<br />
-            Of Law
-          </h1>
-
-          <Link to="/assistant" className="hero-cta-row">
-            <span className="hero-cta-pill">Hire</span>
-            <span className="hero-cta-expert">Expert</span>
-            <span className="hero-cta-dash" aria-hidden="true" />
-          </Link>
-
+          <span className="hero-arrow" aria-hidden="true">↓</span>
           <p className="hero-small-text">
-            We offer flexible AI-powered legal intelligence
-            and compliance tools. We are one of the
-            first platforms built for Indian regulatory frameworks.
+            Specialist AI-powered Legal<br />
+            Intelligence and Compliance Tools.
           </p>
         </div>
 
-        {/* Right text block */}
+        {/* Right side content */}
         <p className="hero-right-text">
           Our platform leverages over 60 years of combined legal
           knowledge. We have powered compliance research for
           over 10,000 legal queries.
         </p>
+
+        {/* Gavel accent — bottom left */}
+        <img
+          src="/feature-gavel.jpg"
+          alt="Gavel"
+          className="hero-gavel"
+        />
       </section>
 
       {/* ---- QUOTE BAND ---- */}
@@ -215,16 +203,11 @@ export default function Home() {
         <div className="cta-visual">
           <div className="cta-circle-wrapper">
             <div className="cta-circle" />
-            <model-viewer
-              src="/lady_justice.glb"
-              alt="Lady Justice 3D"
+            <img
+              src="/lady_justice.png"
+              alt="Lady Justice statue"
               className="cta-statue-img"
-              orientation="0 0 90deg"
-              camera-orbit="180deg 75deg 105%"
-              interaction-prompt="none"
-              shadow-intensity="1"
-              exposure="1.2"
-            ></model-viewer>
+            />
           </div>
         </div>
         <div className="cta-content">

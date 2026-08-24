@@ -1,13 +1,32 @@
-/* ============================================================
-   SpecterAI — Landing Page Styles
-   Pixel-perfect match to Ofspace Dribbble reference.
-   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Inter:wght@300;400;500;600;700&display=swap');
+
+:root {
+  /* Color Palette */
+  --bg-primary: #f5f1eb;
+  --bg-card: rgba(255, 255, 255, 0.4);
+  --text-primary: #1c1917;
+  --text-secondary: #66615b;
+  --accent-gold: #3c2a1e;
+  --border-light: rgba(60, 42, 30, 0.1);
+
+  /* Fonts */
+  --font-heading: 'Cinzel', 'Playfair Display', serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  /* Compatibility Mapping */
+  --cream: var(--bg-primary);
+  --cream-light: rgba(255, 255, 255, 0.35);
+  --ink: var(--text-primary);
+  --ink-soft: var(--text-secondary);
+  --terracotta: var(--accent-gold);
+  --sand: #d4a96a;
+}
 
 /* ---- Base ---- */
 .landing {
-  background: var(--cream);
-  color: var(--ink);
-  font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.6;
   overflow-x: hidden;
@@ -17,11 +36,10 @@
 .landing h1,
 .landing h2,
 .landing h3 {
-  font-family: 'Fraunces', Georgia, serif;
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  color: var(--ink);
+  font-family: var(--font-heading);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -129,23 +147,24 @@
 }
 
 /* ================================================================
-   HERO — Exact layout from the Ofspace reference
-   Headline left, statue centered overlapping terracotta circle,
-   golden blob far right, "LAWYER" watermark, gavel bottom-right
+   HERO — Centered layout with framed statue
+   Large heading centered at top, statue in thin rectangle,
+   flanking text left/right, gavel bottom-left
    ================================================================ */
 .hero {
   position: relative;
   min-height: 100vh;
   display: flex;
-  align-items: flex-start;
-  padding: 160px 56px 60px;
+  flex-direction: column;
+  align-items: center;
+  padding: 140px 56px 60px;
   overflow: hidden;
 }
 
-/* ---- WATERMARK "SPECTER" text behind everything ---- */
+/* ---- WATERMARK "LAWYER" text behind everything ---- */
 .hero-watermark {
   position: absolute;
-  top: 52%;
+  top: 58%;
   left: 48%;
   transform: translate(-50%, -50%);
   font-family: 'Fraunces', Georgia, serif;
@@ -160,128 +179,80 @@
   user-select: none;
 }
 
-/* ---- Large terracotta circle — BOLD, OPAQUE ---- */
-.hero-terra-circle {
-  position: absolute;
-  top: 14%;
-  left: 44%;
-  width: clamp(340px, 36vw, 520px);
-  height: clamp(340px, 36vw, 520px);
-  border-radius: 50%;
-  background: var(--terracotta);
-  opacity: 0.92;
-  z-index: 2;
-  pointer-events: none;
+/* ---- Centered hero heading ---- */
+.hero-heading {
+  position: relative;
+  z-index: 5;
+  font-family: var(--font-heading);
+  font-size: 3.5rem;
+  font-weight: 400;
+  text-align: center;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  margin: 0 0 20px 0;
 }
 
-/* ---- Golden/sand blob — far right, partially off-screen ---- */
-.hero-blob-sand {
-  position: absolute;
-  top: 22%;
-  right: -4%;
-  width: clamp(180px, 18vw, 280px);
-  height: clamp(220px, 22vw, 340px);
-  background: var(--sand);
-  opacity: 0.5;
-  border-radius: 50%;
-  z-index: 2;
-  pointer-events: none;
+/* ---- Center stage — container for frame + statue ---- */
+.hero-stage {
+  position: relative;
+  width: clamp(380px, 42vw, 580px);
+  height: clamp(550px, 58vw, 800px);
+  z-index: 4;
+  margin-top: -10px;
+  margin-bottom: 10px;
 }
 
-/* ---- Statue image — centered, overlapping the circle ---- */
+
+/* ---- 3D Statue — fills the stage, overflows top ---- */
 .hero-statue {
   position: absolute;
-  top: -8%;
-  left: 35%;
-  width: clamp(500px, 55vw, 800px);
-  height: clamp(650px, 70vw, 1000px);
-  z-index: 4;
+  top: -15%;
+  left: -5%;
+  width: 110%;
+  height: 115%;
+  z-index: 2;
+  object-fit: contain;
   filter: drop-shadow(0 8px 32px rgba(27, 24, 21, 0.15));
 }
 
-/* ---- Small gavel image — bottom right accent ---- */
+/* ---- Gavel image — bottom left accent ---- */
 .hero-gavel {
   position: absolute;
   bottom: 8%;
-  right: 12%;
-  width: clamp(80px, 8vw, 120px);
+  left: 3%;
+  width: clamp(110px, 13vw, 190px);
   height: auto;
   z-index: 5;
   object-fit: contain;
   mix-blend-mode: multiply;
   filter: drop-shadow(0 4px 12px rgba(27, 24, 21, 0.12));
+  transform: rotate(-15deg);
 }
 
-/* ---- Hero left column — headline, CTA, small text ---- */
+/* ---- Hero left column — arrow + small text ---- */
 .hero-left {
-  position: relative;
+  position: absolute;
+  left: 56px;
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 5;
-  max-width: 420px;
+  max-width: 260px;
   display: flex;
   flex-direction: column;
-  padding-top: 40px;
+  gap: 16px;
 }
 
-.hero-left h1 {
-  font-size: clamp(44px, 5.8vw, 82px);
-  font-style: italic;
-  line-height: 1.02;
-  margin-bottom: 48px;
-}
-
-/* ---- "HIRE EXPERT ——" button — exact match ---- */
-.hero-cta-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 80px;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.hero-cta-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--ink);
-  color: #fff;
-  font-family: 'Inter', sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 12px 18px;
-  border-radius: 100px;
-  border: none;
-  cursor: pointer;
-  transition: background 0.25s ease;
-}
-
-.hero-cta-pill:hover {
-  background: #333;
-}
-
-.hero-cta-expert {
-  font-family: 'Inter', sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.hero-arrow {
+  font-size: 28px;
   color: var(--ink);
-  margin-left: 2px;
-}
-
-.hero-cta-dash {
-  display: inline-block;
-  width: 28px;
-  height: 2px;
-  background: var(--terracotta);
-  margin-left: 6px;
-  border-radius: 1px;
+  display: block;
+  margin-bottom: 4px;
 }
 
 .hero-small-text {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-soft);
   line-height: 1.65;
   max-width: 260px;
@@ -290,7 +261,7 @@
 /* ---- Hero right text block ---- */
 .hero-right-text {
   position: absolute;
-  top: 200px;
+  top: 46%;
   right: 56px;
   max-width: 220px;
   font-size: 13px;
@@ -325,7 +296,7 @@
 .module-cards {
   display: flex;
   justify-content: center;
-  gap: 80px;
+  gap: 32px;
   padding: 80px 56px 100px;
   background: var(--cream-light);
 }
@@ -335,7 +306,19 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  max-width: 200px;
+  flex: 1;
+  max-width: 320px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 32px 24px;
+  backdrop-filter: blur(8px);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.module-card-item:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 32px rgba(60, 42, 30, 0.06);
 }
 
 .module-icon-circle {
@@ -551,6 +534,7 @@
   height: 165%;
   width: 165%;
   z-index: 1;
+  object-fit: contain;
   filter: drop-shadow(0 4px 16px rgba(27, 24, 21, 0.12));
 }
 
