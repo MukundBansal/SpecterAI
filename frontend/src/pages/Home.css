@@ -1,4 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Inter:wght@300;400;500;600;700&display=swap');
+@font-face {
+  font-family: 'Nevrada';
+  src: url('../fonts/Nevrada.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
 
 :root {
   /* Color Palette */
@@ -10,7 +15,7 @@
   --border-light: rgba(60, 42, 30, 0.1);
 
   /* Fonts */
-  --font-heading: 'Cinzel', 'Playfair Display', serif;
+  --font-heading: 'Nevrada', 'Playfair Display', serif;
   --font-body: 'Inter', system-ui, sans-serif;
 
   /* Compatibility Mapping */
@@ -67,10 +72,9 @@
 }
 
 .nav-logo {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-heading);
   font-weight: 700;
   font-size: 22px;
-  font-style: italic;
   color: var(--ink);
   text-decoration: none;
   letter-spacing: -0.01em;
@@ -167,7 +171,7 @@
   top: 58%;
   left: 48%;
   transform: translate(-50%, -50%);
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-heading);
   font-size: clamp(140px, 20vw, 320px);
   font-weight: 700;
   color: var(--ink);
@@ -226,7 +230,6 @@
   height: auto;
   z-index: 5;
   object-fit: contain;
-  mix-blend-mode: multiply;
   filter: drop-shadow(0 4px 12px rgba(27, 24, 21, 0.12));
   transform: rotate(-15deg);
 }
@@ -396,8 +399,7 @@
   transform: translate(-50%, -50%);
   width: 82%;
   height: 82%;
-  object-fit: cover;
-  border-radius: 50%;
+  object-fit: contain;
   z-index: 1;
 }
 
@@ -459,12 +461,13 @@
 }
 
 .service-point-text h4 {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: 15px;
+  font-family: var(--font-heading);
+  font-size: 14px;
   font-weight: 600;
-  font-style: italic;
   margin: 0 0 3px;
   color: var(--ink);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .service-point-text p {
@@ -491,10 +494,9 @@
   position: absolute;
   bottom: 10%;
   right: 0;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-heading);
   font-size: clamp(80px, 12vw, 200px);
   font-weight: 700;
-  font-style: italic;
   color: var(--ink);
   opacity: 0.03;
   letter-spacing: 0.04em;
@@ -668,11 +670,11 @@
 }
 
 .footer-logo {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-heading);
   font-weight: 700;
-  font-style: italic;
   font-size: 20px;
   color: var(--cream);
+  letter-spacing: 0.05em;
 }
 
 .footer-links {

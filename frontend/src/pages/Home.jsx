@@ -122,7 +122,7 @@ export default function Home() {
 
         {/* Gavel accent — bottom left */}
         <img
-          src="/feature-gavel.jpg"
+          src="/hammer.png"
           alt="Gavel"
           className="hero-gavel"
         />
@@ -160,7 +160,7 @@ export default function Home() {
         <div className="service-visual">
           <div className="service-circle-wrapper">
             <div className="service-circle" />
-            <img src="/feature-gavel.jpg" alt="Legal gavel" className="service-img" />
+            <img src="/hammer.png" alt="Legal gavel" className="service-img" />
           </div>
           <div className="service-blob-sand" aria-hidden="true" />
         </div>
