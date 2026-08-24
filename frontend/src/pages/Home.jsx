@@ -2,37 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "./Home.css";
 
-/* ---- SVG Icons for module cards ---- */
-const VaultIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="3" width="18" height="18" rx="3" />
-    <path d="M3 9h18" />
-    <path d="M9 21V9" />
-  </svg>
-);
 
-const KnowledgeIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-  </svg>
-);
 
-const ContractIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-    <polyline points="14 2 14 8 20 8" />
-    <line x1="16" y1="13" x2="8" y2="13" />
-    <line x1="16" y1="17" x2="8" y2="17" />
-  </svg>
-);
-
-const MODULES_GRID = [
-  { title: "Workflows", desc: "Block-based execution engine for repeatable legal processes" },
-  { title: "Shared Spaces", desc: "Collaborate with your team on cases and matters in real time" },
-  { title: "Command Center", desc: "Analytics and operational oversight across your legal work" },
-  { title: "Ecosystem", desc: "Drive import, Word/PDF export, and third-party integrations" },
-];
 
 export default function Home() {
   const [navScrolled, setNavScrolled] = useState(false);
@@ -72,7 +43,7 @@ export default function Home() {
     <div className="landing">
       {/* ---- NAVBAR ---- */}
       <nav className={`landing-nav${navScrolled ? " scrolled" : ""}`}>
-        <Link to="/" className="nav-logo">Floristy</Link>
+        <Link to="/" className="nav-logo">SpecterAI</Link>
         <div className="nav-links">
           <a href="#hero" className="nav-link active">Home</a>
           <a href="#services" className="nav-link">About</a>
@@ -128,129 +99,144 @@ export default function Home() {
         />
       </section>
 
-      {/* ---- QUOTE BAND ---- */}
-      <section className="quote-band" ref={addRevealRef}>
-        <h2 className="reveal" ref={addRevealRef}>
-          The virtue of justice consists in<br />
-          moderation as regulated by wisdom
-        </h2>
-      </section>
-
-      {/* ---- MODULE CARDS ---- */}
-      <section className="module-cards" id="features">
-        <div className="module-card-item reveal" ref={addRevealRef}>
-          <div className="module-icon-circle"><VaultIcon /></div>
-          <h3>Vault</h3>
-          <p>Secure document storage with intelligent auto-tagging for all your legal documents.</p>
-        </div>
-        <div className="module-card-item reveal reveal-delay-1" ref={addRevealRef}>
-          <div className="module-icon-circle"><KnowledgeIcon /></div>
-          <h3>Knowledge</h3>
-          <p>RAG-powered research across Indian statute corpus with cited, grounded answers.</p>
-        </div>
-        <div className="module-card-item reveal reveal-delay-2" ref={addRevealRef}>
-          <div className="module-icon-circle"><ContractIcon /></div>
-          <h3>Contract Intelligence</h3>
-          <p>Playbooks and review tables for clause-by-clause contract analysis.</p>
-        </div>
-      </section>
-
-      {/* ---- SERVICE SECTION ---- */}
-      <section className="service-section reveal" ref={addRevealRef} id="services">
-        <div className="service-visual">
-          <div className="service-circle-wrapper">
-            <div className="service-circle" />
-            <img src="/hammer.png" alt="Legal gavel" className="service-img" />
-          </div>
-          <div className="service-blob-sand" aria-hidden="true" />
-        </div>
-        <div className="service-content">
-          <span className="service-label">Why SpecterAI</span>
-          <h2>
-            We are Ready to<br />
-            Provide Best Legal AI<br />
-            for Your Business
-          </h2>
-          <div className="service-points">
-            <div className="service-point">
-              <div className="service-point-dot" />
-              <div className="service-point-text">
-                <h4>Intelligent Agents</h4>
-                <p>Multi-step legal research tasks executed end-to-end by AI.</p>
-              </div>
-            </div>
-            <div className="service-point">
-              <div className="service-point-dot" />
-              <div className="service-point-text">
-                <h4>Grounded Knowledge</h4>
-                <p>Every response traceable to real Indian statutes — no hallucination.</p>
-              </div>
-            </div>
-            <div className="service-point">
-              <div className="service-point-dot" />
-              <div className="service-point-text">
-                <h4>Always Available</h4>
-                <p>24/7 platform access for compliance research and contract review.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ---- CTA SECTION ---- */}
-      <section className="cta-section reveal" ref={addRevealRef} id="contact">
-        <div className="cta-watermark" aria-hidden="true">LAWYER</div>
-        <div className="cta-visual">
-          <div className="cta-circle-wrapper">
-            <div className="cta-circle" />
-            <img
-              src="/lady_justice.png"
-              alt="Lady Justice statue"
-              className="cta-statue-img"
-            />
-          </div>
-        </div>
-        <div className="cta-content">
-          <h2>
-            If You Need Legal<br />
-            Intelligence Our<br />
-            Platform Can Guide You
-          </h2>
+      {/* ---- PRACTICE AREAS ---- */}
+      <section className="practice-section" id="features" ref={addRevealRef}>
+        <div className="practice-header reveal" ref={addRevealRef}>
+          <h2>The Area Where We<br />Practise Law</h2>
           <p>
-            SpecterAI's assistant is live — ask a real legal question and
-            get answers grounded in Indian law. Our AI understands
-            Indian regulatory frameworks and delivers instant, reliable results.
+            We offer a wide range of services to our customers and we
+            go the extra length to make sure justice is served.
           </p>
-          <Link to="/assistant" className="cta-button">
-            <span className="cta-button-pill">Try the Demo</span>
-            <span className="cta-button-dash" aria-hidden="true" />
-          </Link>
+        </div>
+        <div className="practice-cards">
+          <div className="practice-card reveal" ref={addRevealRef}>
+            <div className="practice-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3v2m0 0l-7 7h14l-7-7z" />
+                <rect x="4" y="12" width="16" height="8" rx="1" />
+                <line x1="12" y1="12" x2="12" y2="20" />
+              </svg>
+            </div>
+            <h3>Business Law</h3>
+            <p>There are various forms of legal business entities ranging from the sole trader.</p>
+          </div>
+          <div className="practice-card reveal reveal-delay-1" ref={addRevealRef}>
+            <div className="practice-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 8v8m-4-4h8" />
+              </svg>
+            </div>
+            <h3>Criminal Law</h3>
+            <p>Criminal law is the body of law that relates to crime. Conduct perceived as threatening, harmful.</p>
+          </div>
+          <div className="practice-card reveal reveal-delay-2" ref={addRevealRef}>
+            <div className="practice-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <h3>Family Law</h3>
+            <p>Family law is a legal practice area that focuses on issues involving family relationships.</p>
+          </div>
         </div>
       </section>
 
-      {/* ---- MODULES GRID ---- */}
-      <section className="modules-grid-section" id="modules">
-        <div className="modules-grid-header reveal" ref={addRevealRef}>
-          <h2>The Complete Platform</h2>
-          <p>Everything you need, built to work together.</p>
-        </div>
-        <div className="modules-grid">
-          {MODULES_GRID.map((mod, i) => (
-            <div key={mod.title} className={`module-grid-card reveal reveal-delay-${i + 1}`} ref={addRevealRef}>
-              <h3>{mod.title}</h3>
-              <p>{mod.desc}</p>
+      {/* ---- ATTORNEYS SECTION (dark) ---- */}
+      <section className="attorneys-section" id="services" ref={addRevealRef}>
+        {/* Floating gavel accent */}
+        <img src="/hammer.png" alt="Gavel" className="attorneys-gavel" />
+
+        <div className="attorneys-inner reveal" ref={addRevealRef}>
+          <div className="attorneys-text">
+            <h2>Meet Our Most Talented<br />and Qualified Attorneys</h2>
+            <h4>Lead Counsel<br />Verified Attorneys</h4>
+            <p>
+              When looking for an attorney, you want a professional who has
+              experience dealing with cases like yours and maintains the highest
+              ethical and customer service.
+            </p>
+            <a href="#contact" className="attorneys-link">Learn More →</a>
+          </div>
+
+          <div className="attorneys-visual">
+            <div className="attorneys-photo-wrapper">
+              <img src="/attorney.png" alt="Lead Attorney" className="attorneys-photo" />
             </div>
-          ))}
+            {/* Stat badges */}
+            <div className="stat-badge stat-badge-top">
+              <span className="stat-number">90%</span>
+              <span className="stat-label">Legal Solutions</span>
+            </div>
+            <div className="stat-badge stat-badge-mid">
+              <span className="stat-number">500+</span>
+              <span className="stat-label">Project Done</span>
+            </div>
+            <div className="stat-badge stat-badge-bottom">
+              <span className="stat-label">Project Success</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---- BENEFITS SECTION ---- */}
+      <section className="benefits-section" ref={addRevealRef}>
+        <div className="benefits-inner reveal" ref={addRevealRef}>
+          <div className="benefits-left">
+            <h2>What Benefits<br />Will You Get<br />From Us?</h2>
+            <p>
+              We provide high quality law service for you with best integrated people.
+            </p>
+            <Link to="/assistant" className="benefits-btn">Find Attorney</Link>
+          </div>
+
+          <div className="benefits-center">
+            <div className="benefits-img-frame">
+              <img src="/attorney2.png" alt="Attorney at work" className="benefits-img" />
+              <img src="/hammer.png" alt="Gavel" className="benefits-gavel-overlay" />
+            </div>
+          </div>
+
+          <div className="benefits-right">
+            <div className="benefit-item">
+              <h4>Legal representation</h4>
+              <p>This can include criminal defence, civil litigation, and various legal negotiations.</p>
+            </div>
+            <div className="benefit-item">
+              <h4>Allegations</h4>
+              <p>You have a right to know every detail of the allegations.</p>
+            </div>
+            <div className="benefit-item">
+              <h4>Support</h4>
+              <p>Our team is available 24/7 to provide help and guidance.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---- CONTACT CTA ---- */}
+      <section className="contact-cta" id="contact" ref={addRevealRef}>
+        <div className="contact-cta-inner reveal" ref={addRevealRef}>
+          <h2>Want a Lawyer?</h2>
+          <div className="contact-row">
+            <Link to="/assistant" className="contact-pill">Contact Us</Link>
+            <span className="contact-dash" aria-hidden="true" />
+            <span className="contact-talk">Let's Talk</span>
+          </div>
+          <a href="mailto:hello@specterai.co" className="contact-email">hello@specterai.co</a>
         </div>
       </section>
 
       {/* ---- FOOTER ---- */}
       <footer className="landing-footer">
-        <span className="footer-logo">Specter_AI</span>
+        <span className="footer-logo">SpecterAI</span>
         <div className="footer-links">
+          <a href="#hero" className="footer-link">Home</a>
           <a href="#features" className="footer-link">Features</a>
-          <a href="#services" className="footer-link">Platform</a>
-          <a href="#modules" className="footer-link">Company</a>
+          <a href="#services" className="footer-link">About</a>
           <a href="#contact" className="footer-link">Contact</a>
         </div>
         <span className="footer-copy">
