@@ -145,21 +145,24 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ---- ATTORNEYS SECTION (dark) ---- */}
+      {/* ---- ATTORNEYS SECTION (light) ---- */}
       <section className="attorneys-section" id="services" ref={addRevealRef}>
         {/* Floating gavel accent */}
-        <img src="/hammer.png" alt="Gavel" className="attorneys-gavel" />
+        <img src="/hammer2.png" alt="Gavel" className="attorneys-gavel" />
+
+        <div className="attorneys-header reveal" ref={addRevealRef}>
+          <h2>Meet Our Most Talented<br />and Qualified Attorneys</h2>
+        </div>
 
         <div className="attorneys-inner reveal" ref={addRevealRef}>
           <div className="attorneys-text">
-            <h2>Meet Our Most Talented<br />and Qualified Attorneys</h2>
             <h4>Lead Counsel<br />Verified Attorneys</h4>
             <p>
               When looking for an attorney, you want a professional who has
               experience dealing with cases like yours and maintains the highest
               ethical and customer service.
             </p>
-            <a href="#contact" className="attorneys-link">Learn More →</a>
+            <a href="#contact" className="attorneys-link">Learn More</a>
           </div>
 
           <div className="attorneys-visual">
@@ -168,15 +171,23 @@ export default function Home() {
             </div>
             {/* Stat badges */}
             <div className="stat-badge stat-badge-top">
-              <span className="stat-number">90%</span>
-              <span className="stat-label">Legal Solutions</span>
+              <span className="stat-circle">
+                <span className="stat-number">90%</span>
+              </span>
+              <span className="stat-label">Legal Solution</span>
             </div>
             <div className="stat-badge stat-badge-mid">
-              <span className="stat-number">500+</span>
-              <span className="stat-label">Project Done</span>
+              <span className="stat-circle">
+                <span className="stat-number">98%</span>
+              </span>
+              <span className="stat-label">Project Success</span>
             </div>
             <div className="stat-badge stat-badge-bottom">
-              <span className="stat-label">Project Success</span>
+              <span className="stat-circle">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c0392b" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>
+              </span>
+              <span className="stat-number-small">550+</span>
+              <span className="stat-label">Project Done</span>
             </div>
           </div>
         </div>
@@ -222,8 +233,17 @@ export default function Home() {
         <div className="contact-cta-inner reveal" ref={addRevealRef}>
           <h2>Want a Lawyer?</h2>
           <div className="contact-row">
-            <Link to="/assistant" className="contact-pill">Contact Us</Link>
-            <span className="contact-dash" aria-hidden="true" />
+            <Link to="/assistant" className="contact-pill">
+              <svg className="contact-pill-bg" viewBox="0 0 140 44" preserveAspectRatio="none">
+                <path d="M 0 0 L 140 0 L 132 22 L 140 44 L 0 44 L 8 22 Z" fill="transparent" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.4"/>
+              </svg>
+              <span>Contact Us</span>
+            </Link>
+            <span className="contact-arrow" aria-hidden="true">
+              <svg width="140" height="12" viewBox="0 0 140 12" fill="none">
+                <path d="M0 6H138M138 6L133 1M138 6L133 11" stroke="currentColor" strokeWidth="0.8"/>
+              </svg>
+            </span>
             <span className="contact-talk">Let's Talk</span>
           </div>
           <a href="mailto:hello@specterai.co" className="contact-email">hello@specterai.co</a>
