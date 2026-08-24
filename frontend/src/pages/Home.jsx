@@ -37,27 +37,7 @@ const MODULES_GRID = [
 
 export default function Home() {
   const [navScrolled, setNavScrolled] = useState(false);
-  const [heroOrbit, setHeroOrbit] = useState("0deg 75deg auto");
-  const [ctaOrbit, setCtaOrbit] = useState("0deg 75deg auto");
   const revealRefs = useRef([]);
-
-  useEffect(() => {
-    const handleGlobalMouseMove = (e) => {
-      const x = (e.clientX / window.innerWidth) - 0.5;
-      const y = (e.clientY / window.innerHeight) - 0.5;
-      
-      // Calculate rotation angles
-      const theta = x * 120; // -60 to +60 degrees
-      const phi = 75 + (y * 40); // 55 to 95 degrees
-      
-      const orbitStr = `${theta}deg ${phi}deg auto`;
-      setHeroOrbit(orbitStr);
-      setCtaOrbit(orbitStr);
-    };
-
-    window.addEventListener("mousemove", handleGlobalMouseMove);
-    return () => window.removeEventListener("mousemove", handleGlobalMouseMove);
-  }, []);
 
   useEffect(() => {
     const onScroll = () => setNavScrolled(window.scrollY > 40);
@@ -117,7 +97,8 @@ export default function Home() {
           src="/lady_justice.glb"
           alt="Lady Justice 3D statue"
           className="hero-statue"
-          camera-orbit={heroOrbit}
+          orientation="0 0 90deg"
+          camera-orbit="180deg 75deg 105%"
           interaction-prompt="none"
           shadow-intensity="1"
           exposure="1.2"
@@ -234,13 +215,14 @@ export default function Home() {
         <div className="cta-visual">
           <div className="cta-circle-wrapper">
             <div className="cta-circle" />
-            <model-viewer 
-              src="/lady_justice.glb" 
-              alt="Lady Justice 3D" 
-              className="cta-statue-img" 
-              camera-orbit={ctaOrbit}
-              interaction-prompt="none" 
-              shadow-intensity="1" 
+            <model-viewer
+              src="/lady_justice.glb"
+              alt="Lady Justice 3D"
+              className="cta-statue-img"
+              orientation="0 0 90deg"
+              camera-orbit="180deg 75deg 105%"
+              interaction-prompt="none"
+              shadow-intensity="1"
               exposure="1.2"
             ></model-viewer>
           </div>

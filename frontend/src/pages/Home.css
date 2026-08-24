@@ -197,11 +197,6 @@
   height: clamp(650px, 70vw, 1000px);
   z-index: 4;
   filter: drop-shadow(0 8px 32px rgba(27, 24, 21, 0.15));
-  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.hero-statue:hover {
-  transform: scale(1.08);
 }
 
 /* ---- Small gavel image — bottom right accent ---- */
@@ -557,11 +552,6 @@
   width: 165%;
   z-index: 1;
   filter: drop-shadow(0 4px 16px rgba(27, 24, 21, 0.12));
-  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.cta-statue-img:hover {
-  transform: translateX(-50%) scale(1.08);
 }
 
 .cta-content {
