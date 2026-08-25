@@ -46,8 +46,8 @@ export default function Home() {
         <Link to="/" className="nav-logo">SpecterAI</Link>
         <div className="nav-links">
           <a href="#hero" className="nav-link active">Home</a>
+          <a href="#features" className="nav-link">Features</a>
           <a href="#services" className="nav-link">About</a>
-          <a href="#features" className="nav-link">Terms</a>
           <a href="#contact" className="nav-link">Contact</a>
         </div>
         <Link to="/assistant" className="nav-cta-pill">
@@ -96,6 +96,24 @@ export default function Home() {
           alt="Gavel"
           className="hero-gavel"
         />
+
+        {/* Circular "best lawyer for you" spinning badge */}
+        <div className="hero-badge">
+          <svg className="hero-badge-circle" viewBox="0 0 110 110">
+            <defs>
+              <path
+                id="circlePath"
+                d="M 55,55 m -42,0 a 42,42 0 1,1 84,0 a 42,42 0 1,1 -84,0"
+              />
+            </defs>
+            <text>
+              <textPath href="#circlePath" startOffset="0%">
+                best lawyer for you»»»»»»»»
+              </textPath>
+            </text>
+          </svg>
+          <div className="hero-badge-play" />
+        </div>
       </section>
 
       {/* ---- PRACTICE AREAS ---- */}
@@ -158,7 +176,7 @@ export default function Home() {
             <h4>Legal Expert on Demand</h4>
             <p>
               Get instant, reliable legal guidance 24/7. Our AI assistant
-              has been trained on the most comprehensive legal database, 
+              has been trained on the most comprehensive legal database,
               providing you with accurate insights for every scenario.
             </p>
             <a href="#contact" className="attorneys-link">Learn More</a>
@@ -230,17 +248,17 @@ export default function Home() {
       {/* ---- CONTACT CTA ---- */}
       <section className="contact-cta" id="contact" ref={addRevealRef}>
         <div className="contact-cta-inner reveal" ref={addRevealRef}>
-          <h2>Want a Lawyer?</h2>
+          <h2>Need Legal Assistance?</h2>
           <div className="contact-row">
             <Link to="/assistant" className="contact-pill">
               <svg className="contact-pill-bg" viewBox="0 0 140 44" preserveAspectRatio="none">
-                <path d="M 0 0 L 140 0 L 132 22 L 140 44 L 0 44 L 8 22 Z" fill="transparent" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.4"/>
+                <path d="M 0 0 L 140 0 L 132 22 L 140 44 L 0 44 L 8 22 Z" fill="transparent" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.4" />
               </svg>
               <span>Contact Us</span>
             </Link>
             <span className="contact-arrow" aria-hidden="true">
               <svg width="140" height="12" viewBox="0 0 140 12" fill="none">
-                <path d="M0 6H138M138 6L133 1M138 6L133 11" stroke="currentColor" strokeWidth="0.8"/>
+                <path d="M0 6H138M138 6L133 1M138 6L133 11" stroke="currentColor" strokeWidth="0.8" />
               </svg>
             </span>
             <span className="contact-talk">Let's Talk</span>
