@@ -19,10 +19,16 @@ export default function Dashboard() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1 className="page-title">Command Center</h1>
+        <h1 className="page-title">Whitford Lane's Command Center</h1>
         <div className="page-actions">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: '16px' }}>
+            <div style={{ width: '32px', height: '18px', background: 'var(--text-muted)', borderRadius: '9px', position: 'relative' }}>
+              <div style={{ width: '14px', height: '14px', background: '#fff', borderRadius: '50%', position: 'absolute', left: '2px', top: '2px' }} />
+            </div>
+            <span style={{ fontSize: '12px', fontWeight: 500 }}>Peers</span>
+          </div>
           <button className="btn btn-sm">View all analytics</button>
-          <button className="btn btn-sm btn-primary">
+          <button className="btn btn-sm" style={{ background: '#111', color: '#fff', border: 'none' }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             Ask SpecterAI
           </button>
@@ -30,8 +36,8 @@ export default function Dashboard() {
       </div>
 
       {/* Info banner */}
-      <div className="dashboard-banner card">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--accent)" stroke="none"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" stroke="#fff" strokeWidth="2" /><line x1="12" y1="16" x2="12.01" y2="16" stroke="#fff" strokeWidth="2" /></svg>
+      <div className="dashboard-banner card" style={{ padding: '12px 16px', background: '#fff' }}>
+        <div style={{ width: '20px', height: '20px', background: '#111', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '12px', fontWeight: 'bold' }}>S</div>
         <span>There are <strong>15 recommended actions</strong> to increase your SpecterAI usage</span>
       </div>
 
@@ -50,16 +56,14 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="dash-card-subtitle">DAU/MAU</div>
-          {/* SVG area chart */}
+          {/* SVG area chart with thin bars */}
           <svg viewBox="0 0 400 120" className="dash-chart">
-            <defs>
-              <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.15" />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d="M0,100 Q40,90 80,85 T160,70 T240,55 T320,40 T400,25 V120 H0Z" fill="url(#areaGrad)" />
-            <path d="M0,100 Q40,90 80,85 T160,70 T240,55 T320,40 T400,25" fill="none" stroke="var(--accent)" strokeWidth="2" />
+            {/* Thin bars background */}
+            {[...Array(80)].map((_, i) => {
+              const h = 15 + Math.sin(i / 10) * 10 + (i / 80) * 50;
+              return <rect key={i} x={i * 5} y={100 - h} width="2" height={h} fill="rgba(0,0,0,0.15)" rx="1" />
+            })}
+            <path d="M0,85 Q100,75 200,60 T400,25" fill="none" stroke="#8ba5c4" strokeWidth="1.5" />
           </svg>
           <div className="dash-chart-labels">
             {["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map(m => <span key={m}>{m}</span>)}
@@ -112,9 +116,11 @@ export default function Dashboard() {
           </div>
           <div className="dash-card-subtitle">Active users</div>
           <svg viewBox="0 0 400 100" className="dash-chart">
-            {[...Array(12)].map((_, i) => (
-              <rect key={i} x={i * 33 + 4} y={100 - (30 + Math.random() * 60)} width="24" height={30 + Math.random() * 60} rx="3" fill="var(--accent)" opacity={0.15 + i * 0.07} />
-            ))}
+            {/* Thin density bars */}
+            {[...Array(80)].map((_, i) => {
+              const h = 20 + Math.sin(i / 8) * 15 + (i / 80) * 45;
+              return <rect key={i} x={i * 5} y={100 - h} width="2.5" height={h} fill="rgba(0,0,0,0.15)" rx="1" />
+            })}
           </svg>
         </div>
 

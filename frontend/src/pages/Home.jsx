@@ -77,7 +77,6 @@ export default function Home() {
 
         {/* Left side content */}
         <div className="hero-left">
-          <span className="hero-arrow" aria-hidden="true">↓</span>
           <p className="hero-small-text">
             Specialist AI-powered Legal<br />
             Intelligence and Compliance Tools.
@@ -151,16 +150,16 @@ export default function Home() {
         <img src="/hammer2.png" alt="Gavel" className="attorneys-gavel" />
 
         <div className="attorneys-header reveal" ref={addRevealRef}>
-          <h2>Meet Our Most Talented<br />and Qualified Attorneys</h2>
+          <h2>Meet Your Always-On<br />AI Legal Assistant</h2>
         </div>
 
         <div className="attorneys-inner reveal" ref={addRevealRef}>
           <div className="attorneys-text">
-            <h4>Lead Counsel<br />Verified Attorneys</h4>
+            <h4>Legal Expert on Demand</h4>
             <p>
-              When looking for an attorney, you want a professional who has
-              experience dealing with cases like yours and maintains the highest
-              ethical and customer service.
+              Get instant, reliable legal guidance 24/7. Our AI assistant
+              has been trained on the most comprehensive legal database, 
+              providing you with accurate insights for every scenario.
             </p>
             <a href="#contact" className="attorneys-link">Learn More</a>
           </div>
@@ -201,7 +200,7 @@ export default function Home() {
             <p>
               We provide high quality law service for you with best integrated people.
             </p>
-            <Link to="/assistant" className="benefits-btn">Find Attorney</Link>
+            <Link to="/assistant" className="benefits-btn">Get Started</Link>
           </div>
 
           <div className="benefits-center">
