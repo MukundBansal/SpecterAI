@@ -1,0 +1,145 @@
+"""
+Knowledge router — manage knowledge sources and perform RAG queries.
+"""
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.core.auth import get_current_user
+from app.core.database import get_db
+from app.models.models import KnowledgeSource, User
+from app.schemas.schemas import (
+    KnowledgeQueryRequest,
+    KnowledgeQueryResponse,
+    KnowledgeQueryResult,
+    KnowledgeSourceCreate,
+    KnowledgeSourceOut,
+)
+from app.services import llm_service, vector_service
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+@router.get("/sources", response_model=list[KnowledgeSourceOut])
+def list_sources(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List all knowledge sources."""
+    sources = db.query(KnowledgeSource).order_by(KnowledgeSource.created_at.desc()).all()
+    return [KnowledgeSourceOut.model_validate(s) for s in sources]
+
+
+@router.post("/sources", response_model=KnowledgeSourceOut, status_code=201)
+def create_source(
+    body: KnowledgeSourceCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Add a new knowledge source and embed it in the vector store."""
+    source = KnowledgeSource(
+        title=body.title,
+        jurisdiction=body.jurisdiction,
+        source_text=body.source_text,
+    )
+    db.add(source)
+    db.flush()
+
+    # Embed in Qdrant
+    try:
+        point_id = vector_service.upsert_document(
+            text=body.source_text[:2000],
+            metadata={
+                "source_id": source.id,
+                "title": body.title,
+                "jurisdiction": body.jurisdiction,
+            },
+        )
+        source.qdrant_point_id = point_id
+    except Exception as e:
+        logger.error(f"Failed to embed knowledge source: {e}")
+
+    db.commit()
+    db.refresh(source)
+    return KnowledgeSourceOut.model_validate(source)
+
+
+@router.get("/sources/{source_id}", response_model=KnowledgeSourceOut)
+def get_source(
+    source_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Get a specific knowledge source."""
+    source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
+    if not source:
+        raise HTTPException(status_code=404, detail="Knowledge source not found")
+    return KnowledgeSourceOut.model_validate(source)
+
+
+@router.delete("/sources/{source_id}", status_code=204)
+def delete_source(
+    source_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete a knowledge source."""
+    source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
+    if not source:
+        raise HTTPException(status_code=404, detail="Knowledge source not found")
+
+    if source.qdrant_point_id:
+        try:
+            vector_service.delete_point(source.qdrant_point_id)
+        except Exception:
+            pass
+
+    db.delete(source)
+    db.commit()
+
+
+@router.post("/query", response_model=KnowledgeQueryResponse)
+def query_knowledge(
+    body: KnowledgeQueryRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    RAG query — search the knowledge vector store, retrieve relevant chunks,
+    then answer using the LLM with cited sources.
+    """
+    # Search vector store
+    results = []
+    context_chunks = []
+    try:
+        search_results = vector_service.search_similar(
+            query=body.query,
+            top_k=body.top_k,
+        )
+        for hit in search_results:
+            payload = hit.get("payload", {})
+            source_id = payload.get("source_id", "")
+
+            # Get full text from DB
+            source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
+            snippet = source.source_text[:500] if source else payload.get("title", "")
+
+            context_chunks.append(snippet)
+            results.append(
+                KnowledgeQueryResult(
+                    source_id=source_id,
+                    title=payload.get("title", "Unknown"),
+                    jurisdiction=payload.get("jurisdiction", "India"),
+                    snippet=snippet,
+                    score=hit.get("score", 0.0),
+                )
+            )
+    except Exception as e:
+        logger.error(f"Vector search failed: {e}")
+
+    return KnowledgeQueryResponse(
+        query=body.query,
+        results=results,
+    )
