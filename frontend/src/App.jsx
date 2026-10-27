@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom";
+import { useAuth } from "./context/AuthContext";
 import Sidebar from "./components/Sidebar";
 import Home from "./pages/Home";
 import Assistant from "./pages/Assistant";
@@ -9,6 +10,14 @@ import Workflows from "./pages/Workflows";
 import Dashboard from "./pages/Dashboard";
 import Space from "./pages/Space";
 import Settings from "./pages/Settings";
+
+/* Guard: redirect to home if not authenticated */
+function ProtectedRoute() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return null; // wait for auth check
+  if (!isAuthenticated) return <Navigate to="/" replace />;
+  return <AppShell />;
+}
 
 /* Sidebar + main wrapper for all authenticated / in-app routes */
 function AppShell() {
@@ -29,8 +38,8 @@ export default function App() {
         {/* Landing page — no sidebar */}
         <Route path="/" element={<Home />} />
 
-        {/* App shell — sidebar + main content */}
-        <Route element={<AppShell />}>
+        {/* App shell — protected, needs auth */}
+        <Route element={<ProtectedRoute />}>
           <Route path="/assistant" element={<Assistant />} />
           <Route path="/vault" element={<Vault />} />
           <Route path="/vault/:id" element={<VaultProject />} />

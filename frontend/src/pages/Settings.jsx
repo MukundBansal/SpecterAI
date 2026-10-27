@@ -1,18 +1,83 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { settingsApi } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 
 export default function Settings() {
-  const [name, setName] = useState("Mukund Bansal");
-  const [email, setEmail] = useState("mukund@specterai.com");
-  const [org, setOrg] = useState("SpecterAI");
-  const [defaultModel, setDefaultModel] = useState("gpt4");
+  const { user } = useAuth();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [org, setOrg] = useState("");
   const [autoSave, setAutoSave] = useState(true);
   const [citations, setCitations] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    settingsApi.get()
+      .then((data) => {
+        setName(data.user?.name || "");
+        setEmail(data.user?.email || "");
+        setOrg(data.workspace?.name || "");
+      })
+      .catch(() => {
+        // Fallback to auth context if settings endpoint fails
+        if (user) {
+          setName(user.name || "");
+          setEmail(user.email || "");
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [user]);
+
+  const saveProfile = async () => {
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      await settingsApi.updateProfile({ name, email });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setError(err.message || "Failed to save profile");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveWorkspace = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await settingsApi.updateWorkspace(org);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setError(err.message || "Failed to save workspace");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="page">
+        <div className="page-header"><h1 className="page-title">Settings</h1></div>
+        <div style={{ color: "var(--text-muted)", fontSize: 14, padding: 24 }}>Loading…</div>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
       <div className="page-header">
         <h1 className="page-title">Settings</h1>
+        <div className="page-actions">
+          {saved && <span style={{ fontSize: 12, color: "#27ae60", fontFamily: "var(--font-body)" }}>✓ Saved</span>}
+          {error && <span style={{ fontSize: 12, color: "#c0392b", fontFamily: "var(--font-body)" }}>{error}</span>}
+        </div>
       </div>
 
       {/* Profile */}
@@ -28,18 +93,37 @@ export default function Settings() {
             <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="settings-field">
-            <label className="settings-label">Organization</label>
-            <input className="input" value={org} onChange={(e) => setOrg(e.target.value)} />
-          </div>
-          <div className="settings-field">
-            <label className="settings-label">Default Model</label>
-            <select className="input" value={defaultModel} onChange={(e) => setDefaultModel(e.target.value)}>
-              <option value="gpt4">GPT-4</option>
-              <option value="claude">Claude 3.5</option>
-              <option value="gemini">Gemini Pro</option>
-            </select>
+            <label className="settings-label">Role</label>
+            <input className="input" value={user?.role || "member"} disabled style={{ opacity: 0.6 }} />
           </div>
         </div>
+        <button
+          className="btn btn-sm btn-primary"
+          style={{ marginTop: 16 }}
+          onClick={saveProfile}
+          disabled={saving}
+        >
+          {saving ? "Saving…" : "Save Profile"}
+        </button>
+      </div>
+
+      {/* Workspace */}
+      <div className="card settings-section" style={{ marginTop: 20 }}>
+        <h3 className="settings-section-title">Workspace</h3>
+        <div className="settings-grid">
+          <div className="settings-field">
+            <label className="settings-label">Workspace Name</label>
+            <input className="input" value={org} onChange={(e) => setOrg(e.target.value)} />
+          </div>
+        </div>
+        <button
+          className="btn btn-sm btn-primary"
+          style={{ marginTop: 16 }}
+          onClick={saveWorkspace}
+          disabled={saving}
+        >
+          {saving ? "Saving…" : "Save Workspace"}
+        </button>
       </div>
 
       {/* Preferences */}
@@ -84,27 +168,6 @@ export default function Settings() {
               <span className="settings-toggle-knob" />
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Integrations */}
-      <div className="card settings-section" style={{ marginTop: 20 }}>
-        <h3 className="settings-section-title">Integrations</h3>
-        <div className="settings-integrations">
-          {[
-            { name: "Google Drive", connected: true },
-            { name: "Microsoft 365", connected: false },
-            { name: "Slack", connected: false },
-          ].map((intg) => (
-            <div key={intg.name} className="settings-integration-row">
-              <span className="settings-integration-name">{intg.name}</span>
-              {intg.connected ? (
-                <span className="badge badge-green">Connected</span>
-              ) : (
-                <button className="btn btn-sm">Connect</button>
-              )}
-            </div>
-          ))}
         </div>
       </div>
     </div>

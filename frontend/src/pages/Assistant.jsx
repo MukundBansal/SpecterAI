@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { chatApi } from "../api/client";
 import "./Assistant.css";
 
 const SUGGESTIONS = [
@@ -8,41 +9,86 @@ const SUGGESTIONS = [
   "Summarize Companies Act §166",
 ];
 
-const DEMO_MESSAGES = [
-  {
-    role: "user",
-    text: "I just received the DRL from buyer's counsel. Help me work through the employment, litigation, material contracts, and regulatory sections — find the files, flag any issues, and start drafting the response docs.",
-  },
-  {
-    role: "assistant",
-    text: "I found the DRL and relevant matter documents in your Vault. Before I build the response plan, I have a few quick questions to make sure I scope it correctly.",
-    steps: [
-      { done: true, text: "Gather source documents from Acme Vault" },
-      { done: true, text: "Identify risks across DRL items" },
-      { done: false, text: "Draft per-item response memos using firm templates" },
-      { done: false, text: "Assemble production sets and route flagged items for review" },
-    ],
-  },
-  {
-    role: "assistant",
-    text: "Search complete. I've located responsive documents for all four DRL items — 6 executive employment agreements and the comp schedule for Item 7, the litigation hold memo and settlement agreement for Item 12, 11 material contracts 14 with COC clauses for Item 18, and CMA audit correspondence for Item 31. Proceeding to analysis.",
-  },
-  {
-    role: "assistant",
-    text: "I've created all the documents required. Everything's ready for you to review in the panel.",
-  },
-];
-
-const CONTEXT_FILES = [
-  { name: "Residential Lease Agreement.docx", color: "#c0392b" },
-  { name: "Non-Disclosure Agreement.docx", color: "#2980b9" },
-  { name: "Standard Lease Agreement.docx", color: "#27ae60" },
-  { name: "Rental Deposit Agreement.docx", color: "#d4a96a" },
-];
-
 export default function Assistant() {
+  const [threads, setThreads] = useState([]);
+  const [activeThread, setActiveThread] = useState(null);
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
   const [contextTab, setContextTab] = useState("outputs");
+  const [error, setError] = useState(null);
+  const messagesEndRef = useRef(null);
+
+  // Load threads on mount
+  useEffect(() => {
+    chatApi.listThreads().then(setThreads).catch(() => setThreads([]));
+  }, []);
+
+  // Load messages when thread changes
+  useEffect(() => {
+    if (!activeThread) {
+      setMessages([]);
+      return;
+    }
+    chatApi.getThread(activeThread.id)
+      .then((data) => setMessages(data.messages || []))
+      .catch(() => setMessages([]));
+  }, [activeThread]);
+
+  // Scroll to bottom on new messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const sendMessage = async (text) => {
+    const content = text || input.trim();
+    if (!content || sending) return;
+    setInput("");
+    setSending(true);
+    setError(null);
+
+    try {
+      let thread = activeThread;
+      // Create new thread if none active
+      if (!thread) {
+        thread = await chatApi.createThread(content.slice(0, 60), "assistant");
+        setActiveThread(thread);
+        setThreads((prev) => [thread, ...prev]);
+      }
+
+      // Optimistically add user message
+      const userMsg = {
+        id: "temp-" + Date.now(),
+        role: "user",
+        content,
+        created_at: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, userMsg]);
+
+      // Send to backend and get response
+      const response = await chatApi.sendMessage(thread.id, content);
+      // Reload messages to get full server response
+      const data = await chatApi.getThread(thread.id);
+      setMessages(data.messages || []);
+    } catch (err) {
+      setError(err.message || "Failed to send message");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  };
+
+  const startNewThread = () => {
+    setActiveThread(null);
+    setMessages([]);
+    setInput("");
+  };
 
   return (
     <div className="assistant-layout">
@@ -52,13 +98,19 @@ export default function Assistant() {
         <div className="thread-header">
           <div className="thread-header-left">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="3" /></svg>
-            <span className="thread-title">Response to DRL</span>
-            <span className="thread-subtitle">Set client matter</span>
+            <span className="thread-title">
+              {activeThread?.title || "New Conversation"}
+            </span>
+            {activeThread && (
+              <span className="thread-subtitle" style={{ cursor: "pointer" }} onClick={startNewThread}>
+                + New thread
+              </span>
+            )}
           </div>
           <div className="thread-header-right">
-            <button className="btn btn-sm">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
-              Share
+            <button className="btn btn-sm" onClick={startNewThread}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              New
             </button>
           </div>
         </div>
@@ -78,23 +130,40 @@ export default function Assistant() {
 
         {/* Messages */}
         <div className="thread-messages">
-          {DEMO_MESSAGES.map((msg, i) => (
-            <div key={i} className={`message message-${msg.role}`}>
-              <p>{msg.text}</p>
+          {messages.length === 0 && (
+            <div style={{ color: "var(--text-muted)", fontSize: 14, textAlign: "center", marginTop: 40 }}>
+              Start a conversation with SpecterAI
+            </div>
+          )}
+          {messages.map((msg) => (
+            <div key={msg.id} className={`message message-${msg.role}`}>
+              <p style={{ whiteSpace: "pre-wrap" }}>{msg.content}</p>
             </div>
           ))}
+          {sending && (
+            <div className="message message-assistant">
+              <p style={{ color: "var(--text-muted)" }}>SpecterAI is thinking…</p>
+            </div>
+          )}
+          {error && (
+            <div className="message message-assistant" style={{ color: "#c0392b" }}>
+              <p>Error: {error}</p>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
         </div>
 
-        {/* Suggestion chips */}
-        <div className="suggestion-chips">
-          {SUGGESTIONS.map((s) => (
-            <button key={s} className="suggestion-chip">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="9" y1="21" x2="9" y2="9" /></svg>
-              {s}
-            </button>
-          ))}
-          <button className="suggestion-chip">··· View all</button>
-        </div>
+        {/* Suggestion chips — only shown when no messages */}
+        {messages.length === 0 && (
+          <div className="suggestion-chips">
+            {SUGGESTIONS.map((s) => (
+              <button key={s} className="suggestion-chip" onClick={() => sendMessage(s)}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="9" y1="21" x2="9" y2="9" /></svg>
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Input bar */}
         <div className="chat-input-bar">
@@ -106,15 +175,11 @@ export default function Assistant() {
             placeholder="Ask SpecterAI anything..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            disabled={sending}
           />
           <div className="chat-input-actions">
-            <button className="chat-input-icon" title="Files">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
-            </button>
-            <button className="chat-input-icon" title="Sources">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-            </button>
-            <button className="chat-send-btn" disabled={!input.trim()}>
+            <button className="chat-send-btn" disabled={!input.trim() || sending} onClick={() => sendMessage()}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
             </button>
           </div>
@@ -123,24 +188,37 @@ export default function Assistant() {
 
       {/* ---- Right panel ---- */}
       <div className="assistant-panel">
-        {/* Progress */}
+        {/* Thread history */}
         <div className="panel-section">
           <div className="panel-section-header">
-            <span className="panel-section-title">Progress</span>
-            <span className="panel-progress-count">4 of 4 steps</span>
+            <span className="panel-section-title">Threads</span>
+            <span className="panel-progress-count">{threads.length} total</span>
           </div>
-          <div className="progress-steps">
-            {DEMO_MESSAGES[1]?.steps?.map((step, i) => (
-              <div key={i} className={`progress-step ${step.done ? "done" : ""}`}>
-                <span className="progress-check">
-                  {step.done ? (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-                  ) : (
-                    <span className="progress-circle" />
-                  )}
-                </span>
-                <span className={step.done ? "progress-text-done" : ""}>{step.text}</span>
-              </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {threads.length === 0 && (
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>No threads yet</span>
+            )}
+            {threads.slice(0, 8).map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setActiveThread(t)}
+                style={{
+                  textAlign: "left",
+                  background: activeThread?.id === t.id ? "rgba(0,0,0,0.06)" : "transparent",
+                  border: "none",
+                  borderRadius: 6,
+                  padding: "6px 8px",
+                  cursor: "pointer",
+                  fontSize: 12,
+                  color: "var(--text-primary)",
+                  fontFamily: "var(--font-body)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {t.title || "Untitled thread"}
+              </button>
             ))}
           </div>
         </div>
@@ -154,24 +232,8 @@ export default function Assistant() {
             <button className={`context-tab ${contextTab === "outputs" ? "active" : ""}`} onClick={() => setContextTab("outputs")}>Outputs</button>
             <button className={`context-tab ${contextTab === "sources" ? "active" : ""}`} onClick={() => setContextTab("sources")}>Sources</button>
           </div>
-          <div className="context-file-count">4 files</div>
-          <div className="context-files">
-            {CONTEXT_FILES.map((f) => (
-              <div key={f.name} className="context-file">
-                <span className="context-file-dot" style={{ background: f.color }} />
-                {f.name}
-              </div>
-            ))}
-          </div>
-          <div className="context-actions">
-            <button className="btn btn-sm">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
-              Add to Vault
-            </button>
-            <button className="btn btn-sm">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-              Download
-            </button>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
+            {contextTab === "outputs" ? "No outputs yet" : "No sources cited"}
           </div>
         </div>
 
@@ -193,7 +255,7 @@ export default function Assistant() {
             </div>
             <div className="property-row">
               <span className="property-label">Model</span>
-              <span className="property-value"><span className="property-dot" style={{ background: "#d4a96a" }} /> GPT-4</span>
+              <span className="property-value"><span className="property-dot" style={{ background: "#d4a96a" }} /> Llama 3.3 70B</span>
             </div>
           </div>
         </div>

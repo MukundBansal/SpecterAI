@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     # Groq (optional — set to empty string to use a mock LLM)
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "qwen/qwen3.8-27b"
 
     # Auth
     jwt_secret: str = "specterai-dev-secret-change-in-production"

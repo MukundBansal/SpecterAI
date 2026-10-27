@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 
-export default function AuthModal({ onClose }) {
+export default function AuthModal({ onClose, onSuccess }) {
   const { login, register } = useAuth();
   const [mode, setMode] = useState("login"); // "login" | "register"
   const [email, setEmail] = useState("");
@@ -21,7 +21,7 @@ export default function AuthModal({ onClose }) {
       } else {
         await register(email, password, name, workspace);
       }
-      onClose();
+      onSuccess ? onSuccess() : onClose();
     } catch (err) {
       setError(err.message || "Something went wrong");
     } finally {

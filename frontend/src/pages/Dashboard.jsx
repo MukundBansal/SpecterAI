@@ -1,149 +1,139 @@
-const TOP_USERS = [
-  { name: "Priya Sharma", days: 31 },
-  { name: "Karan Mehta", days: 27 },
-  { name: "Anita Agarwal", days: 20 },
-  { name: "Arjun Kapoor", days: 16 },
-  { name: "Rashmi Singh", days: 14 },
-  { name: "Vikram Patel", days: 12 },
-];
-
-const PRODUCT_BARS = [
-  { label: "Assistant", org: 85, peers: 60 },
-  { label: "Workflows", org: 45, peers: 55 },
-  { label: "Vault", org: 70, peers: 50 },
-  { label: "Knowledge", org: 35, peers: 40 },
-  { label: "Spaces", org: 20, peers: 30 },
-];
+import { useState, useEffect } from "react";
+import { dashboardApi } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  const [stats, setStats] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([
+      dashboardApi.getStats(),
+      dashboardApi.listEvents(null, 20),
+    ])
+      .then(([s, e]) => {
+        setStats(s);
+        setEvents(e || []);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const workspaceName = user?.workspace_id
+    ? "Your Workspace"
+    : "Command Center";
+
   return (
     <div className="page">
       <div className="page-header">
-        <h1 className="page-title">Whitford Lane's Command Center</h1>
+        <h1 className="page-title">{workspaceName}'s Command Center</h1>
         <div className="page-actions">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: '16px' }}>
-            <div style={{ width: '32px', height: '18px', background: 'var(--text-muted)', borderRadius: '9px', position: 'relative' }}>
-              <div style={{ width: '14px', height: '14px', background: '#fff', borderRadius: '50%', position: 'absolute', left: '2px', top: '2px' }} />
-            </div>
-            <span style={{ fontSize: '12px', fontWeight: 500 }}>Peers</span>
-          </div>
-          <button className="btn btn-sm">View all analytics</button>
-          <button className="btn btn-sm" style={{ background: '#111', color: '#fff', border: 'none' }}>
+          <button className="btn btn-sm" style={{ background: "#111", color: "#fff", border: "none" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             Ask SpecterAI
           </button>
         </div>
       </div>
 
-      {/* Info banner */}
-      <div className="dashboard-banner card" style={{ padding: '12px 16px', background: '#fff' }}>
-        <div style={{ width: '20px', height: '20px', background: '#111', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '12px', fontWeight: 'bold' }}>S</div>
-        <span>There are <strong>15 recommended actions</strong> to increase your SpecterAI usage</span>
-      </div>
-
-      {/* Top row — 2 cards */}
-      <div className="grid-2" style={{ marginBottom: 20 }}>
-        {/* Usage rate card */}
-        <div className="card">
-          <div className="dash-card-header">
-            <div>
-              <span className="dash-big-number">49.5%</span>
-              <span className="badge badge-green" style={{ marginLeft: 8 }}>↑ 5%</span>
-            </div>
-            <div className="dash-card-filters">
-              <span className="dash-filter-pill">6 months ▾</span>
-              <span className="dash-filter-pill">2026 ▾</span>
-            </div>
-          </div>
-          <div className="dash-card-subtitle">DAU/MAU</div>
-          {/* SVG area chart with thin bars */}
-          <svg viewBox="0 0 400 120" className="dash-chart">
-            {/* Thin bars background */}
-            {[...Array(80)].map((_, i) => {
-              const h = 15 + Math.sin(i / 10) * 10 + (i / 80) * 50;
-              return <rect key={i} x={i * 5} y={100 - h} width="2" height={h} fill="rgba(0,0,0,0.15)" rx="1" />
-            })}
-            <path d="M0,85 Q100,75 200,60 T400,25" fill="none" stroke="#8ba5c4" strokeWidth="1.5" />
-          </svg>
-          <div className="dash-chart-labels">
-            {["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map(m => <span key={m}>{m}</span>)}
-          </div>
-          <div className="dash-legend">
-            <span className="dash-legend-item"><span className="dash-legend-dot" style={{ background: "var(--accent)" }} /> Your organization</span>
-            <span className="dash-legend-item"><span className="dash-legend-dot" style={{ background: "var(--text-muted)" }} /> Peers</span>
-          </div>
-        </div>
-
-        {/* Product usage card */}
-        <div className="card">
-          <div className="dash-card-header">
-            <span className="dash-card-title">Product usage</span>
-            <span className="dash-filter-pill">This week ▾</span>
-          </div>
-          <div className="dash-card-subtitle">Based on percentage of users using each product</div>
-          <div className="dash-bars">
-            {PRODUCT_BARS.map((b) => (
-              <div key={b.label} className="dash-bar-row">
-                <span className="dash-bar-label">{b.label}</span>
-                <div className="dash-bar-track">
-                  <div className="dash-bar-fill" style={{ width: b.org + "%", background: "var(--accent)" }} />
-                  <div className="dash-bar-fill dash-bar-fill-peer" style={{ width: b.peers + "%", background: "var(--text-muted)", opacity: 0.3 }} />
+      {loading ? (
+        <div style={{ color: "var(--text-muted)", fontSize: 14, padding: 24 }}>Loading dashboard…</div>
+      ) : (
+        <>
+          {/* Stats grid */}
+          <div className="grid-2" style={{ marginBottom: 20 }}>
+            {/* Documents */}
+            <div className="card">
+              <div className="dash-card-header">
+                <div>
+                  <span className="dash-big-number">{stats?.total_documents ?? 0}</span>
                 </div>
               </div>
-            ))}
-          </div>
-          <div className="dash-legend" style={{ marginTop: 12 }}>
-            <span className="dash-legend-item"><span className="dash-legend-dot" style={{ background: "var(--accent)" }} /> Your organization</span>
-            <span className="dash-legend-item"><span className="dash-legend-dot" style={{ background: "var(--text-muted)" }} /> Peers</span>
-            <span className="dash-legend-item"><span className="dash-legend-dot" style={{ background: "#c0392b" }} /> Needs attention</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom row — 2 cards */}
-      <div className="grid-2">
-        {/* Active users */}
-        <div className="card">
-          <div className="dash-card-header">
-            <div>
-              <span className="dash-big-number">305</span>
-              <span className="badge badge-green" style={{ marginLeft: 8 }}>↑ 10%</span>
+              <div className="dash-card-subtitle">Total Documents in Vault</div>
+              <svg viewBox="0 0 400 120" className="dash-chart">
+                {[...Array(40)].map((_, i) => {
+                  const h = 10 + Math.sin(i / 5) * 8 + (i / 40) * 30;
+                  return <rect key={i} x={i * 10} y={100 - h} width="4" height={h} fill="rgba(0,0,0,0.12)" rx="1" />;
+                })}
+              </svg>
             </div>
-            <div className="dash-card-filters">
-              <span className="dash-filter-pill">Weekly</span>
-              <span className="dash-filter-pill">This week ▾</span>
-            </div>
-          </div>
-          <div className="dash-card-subtitle">Active users</div>
-          <svg viewBox="0 0 400 100" className="dash-chart">
-            {/* Thin density bars */}
-            {[...Array(80)].map((_, i) => {
-              const h = 20 + Math.sin(i / 8) * 15 + (i / 80) * 45;
-              return <rect key={i} x={i * 5} y={100 - h} width="2.5" height={h} fill="rgba(0,0,0,0.15)" rx="1" />
-            })}
-          </svg>
-        </div>
 
-        {/* Top power users */}
-        <div className="card">
-          <div className="dash-card-header">
-            <span className="dash-card-title">Top power users</span>
-            <span className="dash-filter-pill">Past month ▾</span>
-          </div>
-          <div className="dash-card-subtitle">Based on number of active days</div>
-          <div className="dash-users">
-            {TOP_USERS.map((u) => (
-              <div key={u.name} className="dash-user-row">
-                <span className="dash-user-name">{u.name}</span>
-                <div className="dash-user-bar-track">
-                  <div className="dash-user-bar" style={{ width: (u.days / 31 * 100) + "%" }} />
+            {/* Queries */}
+            <div className="card">
+              <div className="dash-card-header">
+                <div>
+                  <span className="dash-big-number">{stats?.total_queries ?? 0}</span>
                 </div>
-                <span className="dash-user-days">{u.days} days</span>
               </div>
-            ))}
+              <div className="dash-card-subtitle">Total Queries Run</div>
+              <svg viewBox="0 0 400 120" className="dash-chart">
+                {[...Array(40)].map((_, i) => {
+                  const h = 15 + Math.cos(i / 6) * 10 + (i / 40) * 35;
+                  return <rect key={i} x={i * 10} y={100 - h} width="4" height={h} fill="rgba(0,0,0,0.12)" rx="1" />;
+                })}
+              </svg>
+            </div>
           </div>
-        </div>
-      </div>
+
+          <div className="grid-2">
+            {/* Workflow runs */}
+            <div className="card">
+              <div className="dash-card-header">
+                <span className="dash-card-title">Activity Summary</span>
+              </div>
+              <div className="dash-bars" style={{ marginTop: 12 }}>
+                {[
+                  { label: "Workflow Runs", value: stats?.total_workflow_runs ?? 0 },
+                  { label: "Playbook Runs", value: stats?.total_playbook_runs ?? 0 },
+                  { label: "Active Users", value: stats?.active_users ?? 0 },
+                ].map((b) => {
+                  const max = Math.max(
+                    stats?.total_workflow_runs ?? 1,
+                    stats?.total_playbook_runs ?? 1,
+                    stats?.active_users ?? 1,
+                    1
+                  );
+                  return (
+                    <div key={b.label} className="dash-bar-row">
+                      <span className="dash-bar-label">{b.label}</span>
+                      <div className="dash-bar-track">
+                        <div
+                          className="dash-bar-fill"
+                          style={{ width: Math.max((b.value / max) * 100, 2) + "%", background: "var(--accent)" }}
+                        />
+                      </div>
+                      <span style={{ fontSize: 12, color: "var(--text-muted)", minWidth: 24, textAlign: "right" }}>{b.value}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Recent events */}
+            <div className="card">
+              <div className="dash-card-header">
+                <span className="dash-card-title">Recent Activity</span>
+              </div>
+              <div className="dash-card-subtitle">Latest usage events</div>
+              <div className="dash-users" style={{ marginTop: 8 }}>
+                {events.length === 0 ? (
+                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>No events yet — start using SpecterAI to see activity here.</span>
+                ) : (
+                  events.slice(0, 8).map((ev) => (
+                    <div key={ev.id} className="dash-user-row">
+                      <span className="dash-user-name" style={{ fontSize: 12 }}>{ev.event_type.replace(/_/g, " ")}</span>
+                      <span className="dash-user-days" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                        {new Date(ev.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,4 +1,7 @@
-import { NavLink, Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { NavLink, Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { chatApi, vaultApi } from "../api/client";
 
 /* ---- Icon components ---- */
 const PlusIcon = () => (
@@ -47,15 +50,17 @@ const SettingsIcon = () => (
   </svg>
 );
 
-const MoreIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />
-  </svg>
-);
-
 const SearchIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+  </svg>
+);
+
+const LogoutIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <polyline points="16 17 21 12 16 7" />
+    <line x1="21" y1="12" x2="9" y2="12" />
   </svg>
 );
 
@@ -67,20 +72,38 @@ const navItems = [
   { to: "/workflows", label: "Workflows", Icon: WorkflowIcon },
 ];
 
-const recentItems = [
-  "Overview of Transaction",
-  "Key Issues in Compliance",
-  "Essential Points in SEBI",
-  "Contract Review Summary",
-];
-
-const spaceItems = [
-  { name: "Acme Acquisition", color: "#c0392b" },
-  { name: "Project Compass", color: "#2980b9" },
-  { name: "Delphi Litigation", color: "#27ae60" },
-];
+// Generate a consistent color from a string
+function stringToColor(str) {
+  const palette = ["#c0392b", "#2980b9", "#27ae60", "#8e44ad", "#e67e22", "#16a085"];
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  return palette[Math.abs(hash) % palette.length];
+}
 
 export default function Sidebar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [recentThreads, setRecentThreads] = useState([]);
+  const [projects, setProjects] = useState([]);
+
+  // Load recent chat threads and vault projects
+  useEffect(() => {
+    chatApi.listThreads().then((data) => setRecentThreads((data || []).slice(0, 5))).catch(() => {});
+    vaultApi.listProjects().then((data) => setProjects((data || []).slice(0, 4))).catch(() => {});
+  }, []);
+
+  const handleLogout = () => {
+    logout();
+    navigate("/");
+  };
+
+  // User avatar initials
+  const initials = user?.name
+    ? user.name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2)
+    : "?";
+
+  const displayName = user?.name || user?.email || "User";
+
   return (
     <aside className="sidebar">
       {/* ---- Header with logo ---- */}
@@ -113,34 +136,72 @@ export default function Sidebar() {
             {item.label}
           </NavLink>
         ))}
-        <button className="sidebar-link" style={{ border: "none", background: "none", cursor: "pointer", textAlign: "left" }}>
-          <MoreIcon />
-          More
-        </button>
       </nav>
 
-      {/* ---- Recents ---- */}
+      {/* ---- Recents (real chat threads) ---- */}
       <div className="sidebar-recents">
         <p className="sidebar-section-label">Recents</p>
-        {recentItems.map((item) => (
-          <div key={item} className="sidebar-recent-item">
-            <span className="sidebar-recent-dot" />
-            {item}
+        {recentThreads.length === 0 ? (
+          <div className="sidebar-recent-item" style={{ color: "var(--sidebar-muted, #888)", fontSize: 11 }}>
+            No recent threads
           </div>
-        ))}
+        ) : (
+          recentThreads.map((thread) => (
+            <NavLink
+              key={thread.id}
+              to="/assistant"
+              className="sidebar-recent-item"
+              style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}
+              title={thread.title || "Untitled thread"}
+            >
+              <span className="sidebar-recent-dot" />
+              <span style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                maxWidth: "140px",
+              }}>
+                {thread.title || "Untitled thread"}
+              </span>
+            </NavLink>
+          ))
+        )}
       </div>
 
-      {/* ---- Spaces ---- */}
+      {/* ---- Spaces (real vault projects) ---- */}
       <div className="sidebar-spaces">
         <p className="sidebar-section-label">Spaces</p>
-        {spaceItems.map((item) => (
-          <Link key={item.name} to={`/spaces/${item.name.toLowerCase().replace(/\s+/g, '-')}`} className="sidebar-space-item">
-            <span className="sidebar-space-icon" style={{ background: item.color + '18', color: item.color }}>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="3" /></svg>
-            </span>
-            {item.name}
-          </Link>
-        ))}
+        {projects.length === 0 ? (
+          <div className="sidebar-recent-item" style={{ color: "var(--sidebar-muted, #888)", fontSize: 11 }}>
+            No projects yet
+          </div>
+        ) : (
+          projects.map((project) => {
+            const color = stringToColor(project.name);
+            return (
+              <NavLink
+                key={project.id}
+                to={`/vault/${project.id}`}
+                className="sidebar-space-item"
+                style={{ textDecoration: "none" }}
+              >
+                <span className="sidebar-space-icon" style={{ background: color + "18", color }}>
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                  </svg>
+                </span>
+                <span style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  maxWidth: "130px",
+                }}>
+                  {project.name}
+                </span>
+              </NavLink>
+            );
+          })
+        )}
       </div>
 
       {/* ---- Footer: Settings + User ---- */}
@@ -153,8 +214,29 @@ export default function Sidebar() {
           Settings
         </NavLink>
         <div className="sidebar-user">
-          <span className="sidebar-user-avatar">M</span>
-          <span className="sidebar-user-name">Mukund Bansal</span>
+          <span className="sidebar-user-avatar">{initials}</span>
+          <span className="sidebar-user-name" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {displayName}
+          </span>
+          <button
+            onClick={handleLogout}
+            title="Sign out"
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              padding: "4px",
+              color: "inherit",
+              opacity: 0.5,
+              display: "flex",
+              alignItems: "center",
+              marginLeft: "auto",
+              flexShrink: 0,
+            }}
+            className="sidebar-icon-btn"
+          >
+            <LogoutIcon />
+          </button>
         </div>
       </div>
     </aside>

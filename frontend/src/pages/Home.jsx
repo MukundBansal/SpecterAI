@@ -1,13 +1,35 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import AuthModal from "../components/AuthModal";
 import "./Home.css";
 
 
 
 
 export default function Home() {
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const [navScrolled, setNavScrolled] = useState(false);
+  const [showAuth, setShowAuth] = useState(false);
   const revealRefs = useRef([]);
+
+  const handleGetStarted = () => {
+    if (isAuthenticated) {
+      navigate("/assistant");
+    } else {
+      setShowAuth(true);
+    }
+  };
+
+  const handleAuthClose = () => {
+    setShowAuth(false);
+  };
+
+  const handleAuthSuccess = () => {
+    setShowAuth(false);
+    navigate("/assistant");
+  };
 
   useEffect(() => {
     const onScroll = () => setNavScrolled(window.scrollY > 40);
@@ -41,6 +63,7 @@ export default function Home() {
 
   return (
     <div className="landing">
+      {showAuth && <AuthModal onClose={handleAuthClose} onSuccess={handleAuthSuccess} />}
       {/* ---- NAVBAR ---- */}
       <nav className={`landing-nav${navScrolled ? " scrolled" : ""}`}>
         <Link to="/" className="nav-logo">SpecterAI</Link>
@@ -50,9 +73,9 @@ export default function Home() {
           <a href="#services" className="nav-link">About</a>
           <a href="#contact" className="nav-link">Contact</a>
         </div>
-        <Link to="/assistant" className="nav-cta-pill">
+        <button className="nav-cta-pill" onClick={handleGetStarted}>
           GET STARTED
-        </Link>
+        </button>
       </nav>
 
       {/* ---- HERO ---- */}
