@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { chatApi, vaultApi } from "../api/client";
+import { vaultApi } from "../api/client";
 
 /* ---- Icon components ---- */
 const PlusIcon = () => (
@@ -83,12 +83,10 @@ function stringToColor(str) {
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [recentThreads, setRecentThreads] = useState([]);
   const [projects, setProjects] = useState([]);
 
-  // Load recent chat threads and vault projects
+  // Load vault projects
   useEffect(() => {
-    chatApi.listThreads().then((data) => setRecentThreads((data || []).slice(0, 5))).catch(() => {});
     vaultApi.listProjects().then((data) => setProjects((data || []).slice(0, 4))).catch(() => {});
   }, []);
 
@@ -137,36 +135,6 @@ export default function Sidebar() {
           </NavLink>
         ))}
       </nav>
-
-      {/* ---- Recents (real chat threads) ---- */}
-      <div className="sidebar-recents">
-        <p className="sidebar-section-label">Recents</p>
-        {recentThreads.length === 0 ? (
-          <div className="sidebar-recent-item" style={{ color: "var(--sidebar-muted, #888)", fontSize: 11 }}>
-            No recent threads
-          </div>
-        ) : (
-          recentThreads.map((thread) => (
-            <NavLink
-              key={thread.id}
-              to="/assistant"
-              className="sidebar-recent-item"
-              style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}
-              title={thread.title || "Untitled thread"}
-            >
-              <span className="sidebar-recent-dot" />
-              <span style={{
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                maxWidth: "140px",
-              }}>
-                {thread.title || "Untitled thread"}
-              </span>
-            </NavLink>
-          ))
-        )}
-      </div>
 
       {/* ---- Spaces (real vault projects) ---- */}
       <div className="sidebar-spaces">
