@@ -82,6 +82,27 @@ export default function Assistant() {
 
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
+  const abortControllerRef = useRef(null);
+  const skipThreadFetchRef = useRef(false);
+
+  const handleStop = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setSending(false);
+  };
+
+  // Global escape key listener to stop generation
+  useEffect(() => {
+    const onGlobalKey = (e) => {
+      if (e.key === "Escape" && sending) {
+        handleStop();
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, [sending]);
 
   // Load threads on mount
   useEffect(() => {
@@ -109,6 +130,10 @@ export default function Assistant() {
       setMessages([]);
       return;
     }
+    if (skipThreadFetchRef.current) {
+      skipThreadFetchRef.current = false;
+      return;
+    }
     chatApi
       .getThread(activeThread.id)
       .then((data) => setMessages(data.messages || []))
@@ -134,39 +159,68 @@ export default function Assistant() {
     setSending(true);
     setError(null);
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    // Immediately create user message object
+    const userMsg = {
+      id: "user-" + Date.now(),
+      role: "user",
+      content: rawContent,
+      linkedScope: linkedVault?.name,
+      created_at: new Date().toISOString(),
+    };
+
+    // Show user message in UI immediately
+    setMessages((prev) => [...prev, userMsg]);
+
     try {
       let thread = activeThread;
       // Create new thread if none active
       if (!thread) {
         const titleText = rawContent.slice(0, 50);
+        skipThreadFetchRef.current = true;
         thread = await chatApi.createThread(titleText, "assistant");
         setActiveThread(thread);
         setThreads((prev) => [thread, ...prev]);
       }
 
-      // Optimistically add user message with linked vault badge
-      const userMsg = {
-        id: "temp-" + Date.now(),
-        role: "user",
-        content: rawContent,
-        linkedScope: linkedVault?.name,
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMsg]);
-
-      // Send to backend and get response
-      await chatApi.sendMessage(thread.id, backendContent);
+      // Send to backend and get response with abort signal
+      await chatApi.sendMessage(thread.id, backendContent, controller.signal);
       // Reload messages to get full server response
       const data = await chatApi.getThread(thread.id);
       setMessages(data.messages || []);
     } catch (err) {
-      setError(err.message || "Failed to send message");
+      if (err.name === "AbortError" || controller.signal.aborted) {
+        setMessages((prev) => {
+          // Guarantee user message is present in thread view
+          const hasUser = prev.some((m) => m.id === userMsg.id || (m.role === "user" && m.content === rawContent));
+          const base = hasUser ? prev : [...prev, userMsg];
+          return [
+            ...base,
+            {
+              id: "stopped-" + Date.now(),
+              role: "assistant",
+              content: "⏹ Response generation stopped.",
+              created_at: new Date().toISOString(),
+            },
+          ];
+        });
+      } else {
+        setError(err.message || "Failed to send message");
+      }
     } finally {
       setSending(false);
+      abortControllerRef.current = null;
     }
   };
 
   const handleKeyDown = (e) => {
+    if (e.key === "Escape" && sending) {
+      e.preventDefault();
+      handleStop();
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
@@ -683,8 +737,24 @@ export default function Assistant() {
             </div>
           ))}
           {sending && (
-            <div className="message message-assistant">
-              <p style={{ color: "var(--text-muted)" }}>SpecterAI is reasoning over legal corpus…</p>
+            <div className="message message-assistant" style={{ background: "rgba(60, 42, 30, 0.04)" }}>
+              <div className="reasoning-indicator-wrap">
+                <div className="reasoning-indicator-left">
+                  <span className="reasoning-spinner" />
+                  <p style={{ color: "var(--text-muted)", margin: 0, fontSize: 13 }}>
+                    SpecterAI is reasoning over legal corpus…
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="reasoning-stop-inline-btn"
+                  onClick={handleStop}
+                  title="Stop generating response"
+                >
+                  <span className="chat-stop-square-icon" style={{ width: 7, height: 7 }} />
+                  <span>Stop</span>
+                </button>
+              </div>
             </div>
           )}
           {error && (
@@ -742,14 +812,15 @@ export default function Assistant() {
             className="chat-card-textarea"
             rows={2}
             placeholder={
-              linkedVault
+              sending
+                ? "SpecterAI is reasoning over legal corpus... Click Stop or press Esc to cancel"
+                : linkedVault
                 ? `Find any change-of-control provisions in ${linkedVault.name} that could require consent, notice, or termination rights...`
                 : "Ask SpecterAI anything..."
             }
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={sending}
           />
 
           {/* Bottom Row: Actions Toolbar */}
@@ -801,51 +872,65 @@ export default function Assistant() {
               </button>
             </div>
 
-            {/* Right Action Icons: Reasoning atom, Sliders filter, and Arrow send button */}
+            {/* Right Action Icons: Reasoning atom, Sliders filter, and Arrow send / Stop button */}
             <div className="chat-card-actions-right">
-              <button
-                type="button"
-                className="chat-icon-action"
-                title="Deep Legal Reasoning (qwen/qwen3.8-27b on Groq)"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <circle cx="12" cy="12" r="3" />
-                  <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(45 12 12)" />
-                  <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-45 12 12)" />
-                </svg>
-              </button>
+              {sending ? (
+                <button
+                  type="button"
+                  className="chat-stop-btn"
+                  onClick={handleStop}
+                  title="Stop generating answer (Esc)"
+                >
+                  <span className="chat-stop-square-icon" />
+                  <span>Stop</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="chat-icon-action"
+                    title="Deep Legal Reasoning (qwen/qwen3.8-27b on Groq)"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <circle cx="12" cy="12" r="3" />
+                      <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(45 12 12)" />
+                      <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-45 12 12)" />
+                    </svg>
+                  </button>
 
-              <button
-                type="button"
-                className="chat-icon-action"
-                title="Statutory Corpus Filter & Tuning"
-                onClick={() => setActiveFlyout(activeFlyout === "knowledge" ? null : "knowledge")}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="4" y1="21" x2="4" y2="14" />
-                  <line x1="4" y1="10" x2="4" y2="3" />
-                  <line x1="12" y1="21" x2="12" y2="12" />
-                  <line x1="12" y1="8" x2="12" y2="3" />
-                  <line x1="20" y1="21" x2="20" y2="16" />
-                  <line x1="20" y1="12" x2="20" y2="3" />
-                  <line x1="1" y1="14" x2="7" y2="14" />
-                  <line x1="9" y1="8" x2="15" y2="8" />
-                  <line x1="17" y1="16" x2="23" y2="16" />
-                </svg>
-              </button>
+                  <button
+                    type="button"
+                    className="chat-icon-action"
+                    title="Statutory Corpus Filter & Tuning"
+                    onClick={() => setActiveFlyout(activeFlyout === "knowledge" ? null : "knowledge")}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <line x1="4" y1="21" x2="4" y2="14" />
+                      <line x1="4" y1="10" x2="4" y2="3" />
+                      <line x1="12" y1="21" x2="12" y2="12" />
+                      <line x1="12" y1="8" x2="12" y2="3" />
+                      <line x1="20" y1="21" x2="20" y2="16" />
+                      <line x1="20" y1="12" x2="20" y2="3" />
+                      <line x1="1" y1="14" x2="7" y2="14" />
+                      <line x1="9" y1="8" x2="15" y2="8" />
+                      <line x1="17" y1="16" x2="23" y2="16" />
+                    </svg>
+                  </button>
 
-              <button
-                type="button"
-                className="chat-send-square-btn"
-                disabled={!input.trim() || sending}
-                onClick={() => sendMessage()}
-                title="Send Legal Query (Enter)"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
-                </svg>
-              </button>
+                  <button
+                    type="button"
+                    className="chat-send-square-btn"
+                    disabled={!input.trim()}
+                    onClick={() => sendMessage()}
+                    title="Send Legal Query (Enter)"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                      <polyline points="12 5 19 12 12 19" />
+                    </svg>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

@@ -59,6 +59,16 @@ yarn-error.log*
 .Trashes
 ehthumbs.db
 Thumbs.db
+Icon?
+Icon\r
+
+# Large Datasets & Raw Data
+backend/data/
+data/
+*.parquet
+*.arrow
+*.tar.gz
+*.zip
 
 # IDEs & Editors
 .idea/

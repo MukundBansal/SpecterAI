@@ -64,11 +64,12 @@ export async function apiGet(path) {
   return res.json();
 }
 
-export async function apiPost(path, body) {
+export async function apiPost(path, body, signal = null) {
   const res = await fetch(`${BASE_URL}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(body),
+    signal,
   });
   if (res.status === 401) {
     clearToken();
@@ -186,6 +187,7 @@ export const knowledgeApi = {
   deleteSource: (id) => apiDelete(`/api/knowledge/sources/${id}`),
   query: (queryText, topK = 5) =>
     apiPost("/api/knowledge/query", { query: queryText, top_k: topK }),
+  getCorpusStats: () => apiGet("/api/knowledge/corpus/stats"),
 };
 
 // ---------- Chat API ----------
@@ -196,8 +198,8 @@ export const chatApi = {
     apiPost("/api/chat/threads", { title, module }),
   getThread: (id) => apiGet(`/api/chat/threads/${id}`),
   deleteThread: (id) => apiDelete(`/api/chat/threads/${id}`),
-  sendMessage: (threadId, content) =>
-    apiPost(`/api/chat/threads/${threadId}/messages`, { content }),
+  sendMessage: (threadId, content, signal = null) =>
+    apiPost(`/api/chat/threads/${threadId}/messages`, { content }, signal),
 };
 
 // ---------- Workflows API ----------

@@ -4,6 +4,7 @@ Chat router — threads and messages with LLM-powered responses.
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -16,7 +17,7 @@ from app.schemas.schemas import (
     ChatThreadDetail,
     ChatThreadOut,
 )
-from app.services import llm_service, vector_service
+from app.services import corpus_service, llm_service, vector_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -120,14 +121,17 @@ def send_message(
     if not thread:
         raise HTTPException(status_code=404, detail="Thread not found")
 
-    # Save user message
+    # Save user message immediately so it is permanently recorded even if generation is stopped
     user_msg = ChatMessage(
         thread_id=thread_id,
         role="user",
         content=body.content,
     )
     db.add(user_msg)
-    db.flush()
+    if not thread.title:
+        thread.title = body.content[:80]
+    db.commit()
+    db.refresh(user_msg)
 
     # Get chat history for context
     history = (
@@ -141,29 +145,43 @@ def send_message(
         for msg in history
     ]
 
-    # RAG: search knowledge base for relevant context
+    # RAG: 1) Search Indian Law corpus (FTS5) — primary knowledge source (47,789 records)
     context_chunks = []
     cited_sources = []
     try:
-        search_results = vector_service.search_similar(
-            query=body.content,
-            top_k=3,
-        )
-        for hit in search_results:
-            payload = hit.get("payload", {})
-            source_id = payload.get("source_id", "")
-            source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
-            if source:
-                context_chunks.append(source.source_text[:500])
-                cited_sources.append({
-                    "source_id": source_id,
-                    "title": source.title,
-                    "score": hit.get("score", 0),
-                })
+        corpus_hits = corpus_service.search_corpus(db=db, query=body.content, limit=4)
+        for hit in corpus_hits:
+            context_chunks.append(hit["snippet"])
+            cited_sources.append({
+                "source_id": f"corpus:{hit['id']}",
+                "title": f"{hit['category']} — Indian Law Corpus",
+                "score": hit["score"],
+            })
     except Exception as e:
-        logger.warning(f"RAG search failed (continuing without context): {e}")
+        logger.warning(f"Indian law corpus search failed: {e}")
 
-    # Fallback to database text search when Qdrant returns 0 hits
+    # RAG: 2) Qdrant vector search (when configured)
+    if not context_chunks:
+        try:
+            search_results = vector_service.search_similar(
+                query=body.content,
+                top_k=3,
+            )
+            for hit in search_results:
+                payload = hit.get("payload", {})
+                source_id = payload.get("source_id", "")
+                source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
+                if source:
+                    context_chunks.append(source.source_text[:500])
+                    cited_sources.append({
+                        "source_id": source_id,
+                        "title": source.title,
+                        "score": hit.get("score", 0),
+                    })
+        except Exception as e:
+            logger.warning(f"RAG search failed (continuing without context): {e}")
+
+    # RAG: 3) Manual keyword search on user-uploaded KnowledgeSources
     if not context_chunks:
         query_words = [w.lower() for w in body.content.split() if len(w) > 2]
         sources = db.query(KnowledgeSource).all()

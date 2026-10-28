@@ -4,6 +4,7 @@ Knowledge router — manage knowledge sources and perform RAG queries.
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -16,10 +17,19 @@ from app.schemas.schemas import (
     KnowledgeSourceCreate,
     KnowledgeSourceOut,
 )
-from app.services import llm_service, vector_service
+from app.services import corpus_service, llm_service, vector_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+@router.get("/corpus/stats")
+def get_corpus_statistics(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Get metadata and statistics about the integrated Indian Law corpus."""
+    return corpus_service.get_corpus_stats(db)
 
 
 @router.get("/sources", response_model=list[KnowledgeSourceOut])
@@ -107,39 +117,57 @@ def query_knowledge(
     db: Session = Depends(get_db),
 ):
     """
-    RAG query — search the knowledge vector store, retrieve relevant chunks,
-    then answer using the LLM with cited sources.
+    RAG query — search Indian Law corpus (FTS5) + vector store, retrieve
+    relevant chunks, then answer using the LLM with cited sources.
     """
-    # Search vector store
     results = []
     context_chunks = []
+
+    # 1) Search Indian Law FTS corpus (primary — 47,789 Q&A & case pairs)
     try:
-        search_results = vector_service.search_similar(
-            query=body.query,
-            top_k=body.top_k,
-        )
-        for hit in search_results:
-            payload = hit.get("payload", {})
-            source_id = payload.get("source_id", "")
-
-            # Get full text from DB
-            source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
-            snippet = source.source_text[:500] if source else payload.get("title", "")
-
-            context_chunks.append(snippet)
+        corpus_hits = corpus_service.search_corpus(db=db, query=body.query, limit=body.top_k)
+        for hit in corpus_hits:
+            context_chunks.append(hit["snippet"])
             results.append(
                 KnowledgeQueryResult(
-                    source_id=source_id,
-                    title=payload.get("title", "Unknown"),
-                    jurisdiction=payload.get("jurisdiction", "India"),
-                    snippet=snippet,
-                    score=hit.get("score", 0.0),
+                    source_id=f"corpus:{hit['id']}",
+                    title=f"{hit['category']} — Indian Law Corpus",
+                    jurisdiction="India",
+                    snippet=hit["snippet"],
+                    score=hit["score"],
                 )
             )
     except Exception as e:
-        logger.error(f"Vector search failed: {e}")
+        logger.error(f"Indian law corpus search failed: {e}")
 
-    # Fallback to database text search when Qdrant is disabled or has no points
+    # 2) Qdrant vector search (when configured)
+    if not results:
+        try:
+            search_results = vector_service.search_similar(
+                query=body.query,
+                top_k=body.top_k,
+            )
+            for hit in search_results:
+                payload = hit.get("payload", {})
+                source_id = payload.get("source_id", "")
+
+                source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
+                snippet = source.source_text[:500] if source else payload.get("title", "")
+
+                context_chunks.append(snippet)
+                results.append(
+                    KnowledgeQueryResult(
+                        source_id=source_id,
+                        title=payload.get("title", "Unknown"),
+                        jurisdiction=payload.get("jurisdiction", "India"),
+                        snippet=snippet,
+                        score=hit.get("score", 0.0),
+                    )
+                )
+        except Exception as e:
+            logger.error(f"Vector search failed: {e}")
+
+    # 3) Keyword search on user-uploaded KnowledgeSources
     if not results:
         query_words = [w.lower() for w in body.query.split() if len(w) > 2]
         sources = db.query(KnowledgeSource).all()
@@ -151,7 +179,7 @@ def query_knowledge(
                 score = round(min(0.5 + (matches / max(len(query_words), 1)) * 0.45, 0.98), 2)
                 scored_sources.append((s, score))
         scored_sources.sort(key=lambda x: x[1], reverse=True)
-        for s, score in scored_sources[:body.top_k]:
+        for s, score in scored_sources[: body.top_k]:
             results.append(
                 KnowledgeQueryResult(
                     source_id=s.id,

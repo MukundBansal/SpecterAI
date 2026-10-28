@@ -1,8 +1,18 @@
 import { useState, useEffect } from "react";
 import { knowledgeApi } from "../api/client";
 
+const SAMPLE_QUERIES = [
+  "Section 420 IPC Cheating and inducement",
+  "Anticipatory bail under Section 438 CrPC",
+  "Breach of contract damages under Section 73",
+  "Duties of directors under Companies Act Section 166",
+  "Article 14 right to equality and arbitrariness",
+  "Dishonour of cheque Section 138 Negotiable Instruments",
+];
+
 export default function Knowledge() {
   const [sources, setSources] = useState([]);
+  const [corpusStats, setCorpusStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [queryText, setQueryText] = useState("");
@@ -17,27 +27,36 @@ export default function Knowledge() {
 
   const load = () => {
     setLoading(true);
-    knowledgeApi.listSources()
-      .then(setSources)
-      .catch(() => setSources([]))
-      .finally(() => setLoading(false));
+    Promise.allSettled([
+      knowledgeApi.listSources(),
+      knowledgeApi.getCorpusStats(),
+    ]).then(([sourcesRes, corpusRes]) => {
+      if (sourcesRes.status === "fulfilled") setSources(sourcesRes.value);
+      if (corpusRes.status === "fulfilled") setCorpusStats(corpusRes.value);
+    }).finally(() => setLoading(false));
   };
 
   useEffect(() => { load(); }, []);
 
-  const runQuery = async () => {
-    if (!queryText.trim() || querying) return;
+  const runQuery = async (overrideText = null) => {
+    const textToRun = (overrideText !== null ? overrideText : queryText).trim();
+    if (!textToRun || querying) return;
     setQuerying(true);
     setError(null);
     setQueryResults(null);
     try {
-      const res = await knowledgeApi.query(queryText.trim());
+      const res = await knowledgeApi.query(textToRun);
       setQueryResults(res);
     } catch (err) {
       setError(err.message || "Query failed");
     } finally {
       setQuerying(false);
     }
+  };
+
+  const handleSampleClick = (sample) => {
+    setQueryText(sample);
+    runQuery(sample);
   };
 
   const addSource = async () => {
@@ -74,12 +93,68 @@ export default function Knowledge() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1 className="page-title">Knowledge</h1>
+        <div>
+          <h1 className="page-title">Knowledge Base</h1>
+          <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: 13 }}>
+            Statutory legal corpus, precedents, and firm-specific uploaded knowledge.
+          </p>
+        </div>
         <div className="page-actions">
           <button className="btn btn-sm btn-primary" onClick={() => setShowAdd(true)}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
             Add Source
           </button>
+        </div>
+      </div>
+
+      {/* Indian Law Dataset Banner */}
+      <div className="corpus-hero">
+        <div className="corpus-header-row">
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+              <h2 className="corpus-title">Indian Law Statutory & Precedent Corpus</h2>
+              <span className="corpus-stat-badge">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                {corpusStats?.total_records ? corpusStats.total_records.toLocaleString() : "47,789"} Records Active
+              </span>
+            </div>
+            <p className="corpus-subtitle">
+              Comprehensive full-text searchable corpus powered by SQLite FTS5 BM25 retrieval and vector embeddings.
+              Covers Indian statutory provisions, landmark judgments, and legal reasoning.
+            </p>
+          </div>
+        </div>
+
+        {/* Categories row */}
+        {corpusStats?.categories && corpusStats.categories.length > 0 && (
+          <div className="corpus-categories-wrap">
+            <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", marginRight: 4 }}>Categories:</span>
+            {corpusStats.categories.slice(0, 10).map((cat, i) => (
+              <span
+                key={i}
+                className="corpus-category-chip"
+                onClick={() => handleSampleClick(cat.name)}
+                title={`Click to search ${cat.name}`}
+              >
+                {cat.name} ({cat.count.toLocaleString()})
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Quick sample queries */}
+        <div className="corpus-sample-row">
+          <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)" }}>Quick Queries:</span>
+          {SAMPLE_QUERIES.map((q, i) => (
+            <button
+              key={i}
+              type="button"
+              className="corpus-sample-chip"
+              onClick={() => handleSampleClick(q)}
+            >
+              {q}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -105,50 +180,95 @@ export default function Knowledge() {
       )}
 
       {/* Search + query bar */}
-      <div className="knowledge-search-bar">
+      <div className="knowledge-search-bar" style={{ marginBottom: 20 }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
         <input
           className="knowledge-search-input"
-          placeholder="Ask a legal question or search sources..."
+          placeholder="Ask any legal question across 47,789 Indian statutes & precedents..."
           value={queryText}
           onChange={(e) => setQueryText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && runQuery()}
         />
-        <button className="btn btn-sm btn-primary" onClick={runQuery} disabled={querying || !queryText.trim()}>
+        <button className="btn btn-sm btn-primary" onClick={() => runQuery()} disabled={querying || !queryText.trim()}>
           {querying ? "Searching…" : "Search"}
         </button>
       </div>
 
       {/* Query results */}
       {queryResults && (
-        <div className="card" style={{ marginBottom: 24, padding: 16 }}>
-          <h3 style={{ fontFamily: "var(--font-body)", fontSize: 14, fontWeight: 600, marginBottom: 12 }}>
-            Results for: "{queryResults.query}"
-          </h3>
+        <div className="card" style={{ marginBottom: 28, padding: 20 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+            <h3 style={{ fontFamily: "var(--font-body)", fontSize: 14, fontWeight: 600, margin: 0 }}>
+              Results for: "{queryResults.query}"
+            </h3>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              {queryResults.results.length} sources matched
+            </span>
+          </div>
+
           {queryResults.results.length === 0 ? (
-            <p style={{ color: "var(--text-muted)", fontSize: 13 }}>No matching sources found. Add more knowledge sources to improve results.</p>
+            <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>
+              No direct matches found. Try searching for specific legal keywords, statute names, or section numbers.
+            </p>
           ) : (
-            queryResults.results.map((r, i) => (
-              <div key={i} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: i < queryResults.results.length - 1 ? "1px solid var(--border)" : "none" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                  <strong style={{ fontSize: 13 }}>{r.title}</strong>
-                  <span className="badge badge-green" style={{ fontSize: 10 }}>Score: {(r.score * 100).toFixed(0)}%</span>
+            queryResults.results.map((r, i) => {
+              const isCorpus = r.source_id && r.source_id.startsWith("corpus:");
+              const parts = r.snippet ? r.snippet.split("\nA: ") : [r.snippet];
+              const questionPart = parts[0]?.replace(/^Q:\s*/, "");
+              const answerPart = parts[1];
+
+              return (
+                <div key={i} className="corpus-result-card">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, gap: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: 13, color: "var(--text)" }}>{r.title}</strong>
+                      {isCorpus && (
+                        <span className="badge" style={{ background: "rgba(184, 134, 11, 0.12)", color: "#8c5b0c", fontSize: 10, fontWeight: 600 }}>
+                          Indian Law Corpus
+                        </span>
+                      )}
+                    </div>
+                    <span className="badge badge-green" style={{ fontSize: 10, flexShrink: 0 }}>
+                      Match: {(r.score * 100).toFixed(0)}%
+                    </span>
+                  </div>
+
+                  {answerPart ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <p style={{ fontSize: 12, color: "var(--text-dim)", margin: 0, fontStyle: "italic" }}>
+                        <strong style={{ fontStyle: "normal", color: "var(--text-muted)" }}>Q: </strong>
+                        {questionPart}
+                      </p>
+                      <p style={{ fontSize: 12, color: "var(--text)", margin: 0, lineHeight: 1.5 }}>
+                        <strong style={{ color: "var(--text-muted)" }}>Analysis: </strong>
+                        {answerPart}
+                      </p>
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>
+                      {r.snippet}
+                    </p>
+                  )}
                 </div>
-                <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0 }}>{r.snippet}</p>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
 
       {/* Sources list */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0 0 16px" }}>
-        <h2 style={{ fontFamily: "var(--font-body)", fontSize: 15, fontWeight: 600, margin: 0 }}>
-          Sources ({sources.length})
-        </h2>
+        <div>
+          <h2 style={{ fontFamily: "var(--font-body)", fontSize: 15, fontWeight: 600, margin: 0 }}>
+            Custom Workspace Sources ({sources.length})
+          </h2>
+          <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "2px 0 0" }}>
+            Firm-specific legal documents, agreements, or internal guidelines uploaded by your team.
+          </p>
+        </div>
         <div className="vault-search-wrap">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-          <input className="vault-search-input" placeholder="Filter" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="vault-search-input" placeholder="Filter custom sources..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
       </div>
 
@@ -157,7 +277,7 @@ export default function Knowledge() {
       ) : filtered.length === 0 ? (
         <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0", textAlign: "center" }}>
           {sources.length === 0
-            ? "No knowledge sources yet. Add your first legal text to enable AI-powered search."
+            ? "No custom knowledge sources uploaded yet. Click 'Add Source' above to add private legal documents."
             : "No sources match your filter."}
         </div>
       ) : (
