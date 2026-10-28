@@ -218,6 +218,7 @@ class WorkflowDetail(BaseModel):
 
 class WorkflowRunCreate(BaseModel):
     workflow_id: str
+    inputs: Optional[dict[str, Any]] = None
 
 
 class WorkflowRunOut(BaseModel):

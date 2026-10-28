@@ -212,9 +212,10 @@ export const workflowsApi = {
     apiPost(`/api/workflows/${workflowId}/steps`, step),
   deleteStep: (workflowId, stepId) =>
     apiDelete(`/api/workflows/${workflowId}/steps/${stepId}`),
-  startRun: (workflowId) =>
-    apiPost("/api/workflows/runs", { workflow_id: workflowId }),
+  startRun: (workflowId, inputs = {}) =>
+    apiPost("/api/workflows/runs", { workflow_id: workflowId, inputs }),
   listRuns: () => apiGet("/api/workflows/runs"),
+  listWorkflowRuns: (workflowId) => apiGet(`/api/workflows/${workflowId}/runs`),
   getRun: (id) => apiGet(`/api/workflows/runs/${id}`),
 };
 

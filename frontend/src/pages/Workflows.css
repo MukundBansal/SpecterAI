@@ -1,0 +1,368 @@
+/* ================================================================
+   WORKFLOWS PAGE — Enhanced Interactive Styles
+   ================================================================ */
+
+.workflows-header-wrap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.workflows-title-sub {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+.workflows-tabs {
+  display: flex;
+  background: rgba(60, 42, 30, 0.05);
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
+}
+
+.workflows-tab-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.workflows-tab-btn:hover {
+  color: var(--text);
+}
+
+.workflows-tab-btn.active {
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* Category Badge */
+.workflow-cat-badge {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(60, 42, 30, 0.07);
+  color: var(--accent);
+  align-self: flex-start;
+  margin-bottom: 4px;
+}
+
+/* Pipeline steps ribbon */
+.workflow-pipeline-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 6px;
+  padding: 8px 10px;
+  background: rgba(60, 42, 30, 0.03);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow-x: auto;
+}
+
+.workflow-pipeline-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.workflow-pipeline-num {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.workflow-pipeline-arrow {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+/* Modal Overlay */
+.workflow-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 25, 23, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.workflow-modal-box {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  width: 760px;
+  max-width: 95vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  animation: modalSlide 0.25s ease;
+}
+
+@keyframes modalSlide {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.workflow-modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel);
+}
+
+.workflow-modal-title {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  margin: 0;
+  color: var(--text);
+}
+
+.workflow-modal-subtitle {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.workflow-modal-body {
+  padding: 24px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Step execution visual tracker */
+.workflow-step-tracker {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(60, 42, 30, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.workflow-step-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.workflow-step-pill.completed {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.workflow-step-pill.running {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.workflow-step-indicator {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  background: var(--border);
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.workflow-step-pill.completed .workflow-step-indicator {
+  background: #27ae60;
+  color: #fff;
+}
+
+.workflow-step-pill.running .workflow-step-indicator {
+  background: var(--accent);
+  color: #fff;
+  animation: pulseRing 1.5s infinite;
+}
+
+@keyframes pulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(60, 42, 30, 0.4); }
+  70% { box-shadow: 0 0 0 8px rgba(60, 42, 30, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(60, 42, 30, 0); }
+}
+
+/* Form inputs in runner */
+.workflow-input-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.workflow-input-desc {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+.workflow-select {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text);
+  outline: none;
+  cursor: pointer;
+}
+
+.workflow-select:focus {
+  border-color: var(--accent);
+}
+
+.workflow-textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  outline: none;
+  resize: vertical;
+}
+
+.workflow-textarea:focus {
+  border-color: var(--accent);
+  background: var(--bg-elevated);
+}
+
+/* Output Display */
+.workflow-output-box {
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 20px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text);
+  max-height: 420px;
+}
+
+.workflow-output-box h1,
+.workflow-output-box h2,
+.workflow-output-box h3 {
+  font-family: var(--font-body);
+  color: var(--text);
+  margin: 16px 0 8px;
+  font-weight: 600;
+}
+
+.workflow-output-box h3 {
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+
+.workflow-output-box p {
+  margin: 8px 0;
+}
+
+.workflow-output-box ul,
+.workflow-output-box ol {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+
+.workflow-output-box li {
+  margin-bottom: 4px;
+}
+
+.workflow-output-box strong {
+  font-weight: 600;
+}
+
+.workflow-output-box hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+.workflow-modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel);
+}
+
+/* History table */
+.workflow-history-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.workflow-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.12s ease;
+}
+
+.workflow-history-row:last-child {
+  border-bottom: none;
+}
+
+.workflow-history-row:hover {
+  background: rgba(60, 42, 30, 0.02);
+}

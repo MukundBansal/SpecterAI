@@ -58,17 +58,17 @@ body {
   /* ---- Platform theme overrides (scoped to app shell) ---- */
   --bg: #f8f8f8;
   --bg-elevated: #ffffff;
-  --panel: #1a1a1a;
-  --panel-hover: #2a2a2a;
-  --panel-active: #333333;
-  --border: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.15);
-  --text: #111111;
-  --text-dim: #555555;
-  --text-muted: #999999;
-  --accent: #1a1a1a;
+  --panel: #faf7f2;
+  --panel-hover: #f3eee6;
+  --panel-active: #ece5da;
+  --border: rgba(60, 42, 30, 0.1);
+  --border-strong: rgba(60, 42, 30, 0.18);
+  --text: #1c1917;
+  --text-dim: #66615b;
+  --text-muted: #9a948c;
+  --accent: #1c1917;
   --accent-hover: #000000;
-  --accent-subtle: rgba(0, 0, 0, 0.04);
+  --accent-subtle: rgba(60, 42, 30, 0.05);
 
   /* Sidebar-specific text tokens */
   --sidebar-text: #e0e0e0;
@@ -83,6 +83,9 @@ body {
    SIDEBAR — Dark theme (Harvey-style)
    ================================================================ */
 .sidebar {
+  --panel: #1a1a1a;
+  --panel-hover: #2a2a2a;
+  --panel-active: #333333;
   width: 240px;
   flex-shrink: 0;
   background: var(--panel);

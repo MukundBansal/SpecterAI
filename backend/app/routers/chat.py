@@ -163,6 +163,22 @@ def send_message(
     except Exception as e:
         logger.warning(f"RAG search failed (continuing without context): {e}")
 
+    # Fallback to database text search when Qdrant returns 0 hits
+    if not context_chunks:
+        query_words = [w.lower() for w in body.content.split() if len(w) > 2]
+        sources = db.query(KnowledgeSource).all()
+        for s in sources:
+            text_lower = (s.title + " " + (s.source_text or "")).lower()
+            if any(w in text_lower for w in query_words):
+                context_chunks.append((s.source_text or "")[:500])
+                cited_sources.append({
+                    "source_id": s.id,
+                    "title": s.title,
+                    "score": 0.85,
+                })
+                if len(context_chunks) >= 3:
+                    break
+
     # Generate AI response
     step_log = [
         {"done": True, "text": "Received user query"},

@@ -139,6 +139,29 @@ def query_knowledge(
     except Exception as e:
         logger.error(f"Vector search failed: {e}")
 
+    # Fallback to database text search when Qdrant is disabled or has no points
+    if not results:
+        query_words = [w.lower() for w in body.query.split() if len(w) > 2]
+        sources = db.query(KnowledgeSource).all()
+        scored_sources = []
+        for s in sources:
+            text_lower = (s.title + " " + (s.source_text or "")).lower()
+            matches = sum(1 for w in query_words if w in text_lower)
+            if matches > 0 or not query_words:
+                score = round(min(0.5 + (matches / max(len(query_words), 1)) * 0.45, 0.98), 2)
+                scored_sources.append((s, score))
+        scored_sources.sort(key=lambda x: x[1], reverse=True)
+        for s, score in scored_sources[:body.top_k]:
+            results.append(
+                KnowledgeQueryResult(
+                    source_id=s.id,
+                    title=s.title,
+                    jurisdiction=s.jurisdiction,
+                    snippet=(s.source_text or "")[:500],
+                    score=score,
+                )
+            )
+
     return KnowledgeQueryResponse(
         query=body.query,
         results=results,

@@ -1,6 +1,45 @@
 import { useState, useEffect, useRef } from "react";
-import { chatApi } from "../api/client";
+import { chatApi, vaultApi, knowledgeApi } from "../api/client";
 import "./Assistant.css";
+
+const QUICK_LEGAL_PROMPTS = [
+  {
+    category: "Companies Act",
+    badge: "MCA",
+    title: "Summarize Companies Act §166",
+    prompt: "Summarize Section 166 of the Companies Act, 2013. What are the key statutory duties of a director and penalties for breach?",
+  },
+  {
+    category: "Contract Law",
+    badge: "Contract",
+    title: "Analyze Non-Compete Enforceability (§27)",
+    prompt: "Is a post-employment non-compete covenant enforceable under Section 27 of the Indian Contract Act, 1872? Cite key Supreme Court rulings.",
+  },
+  {
+    category: "SEBI Compliance",
+    badge: "SEBI",
+    title: "SEBI LODR Board Prior Disclosures",
+    prompt: "What are the mandatory prior disclosure timelines for board meetings considering financial results or dividends under SEBI LODR Regulation 29?",
+  },
+  {
+    category: "Data Privacy",
+    badge: "DPDP",
+    title: "DPDP Act 2023 Fiduciary Duties",
+    prompt: "What are the compliance duties of a Significant Data Fiduciary under the Digital Personal Data Protection Act, 2023, and what are the maximum statutory penalties?",
+  },
+  {
+    category: "Fintech / RBI",
+    badge: "RBI",
+    title: "RBI Digital Lending & FLDG Norms",
+    prompt: "Explain the Reserve Bank of India (RBI) guidelines on Digital Lending and First Loss Default Guarantee (FLDG) caps for Loan Service Providers.",
+  },
+  {
+    category: "M&A Due Diligence",
+    badge: "M&A",
+    title: "Analyze Change of Control & Consent",
+    prompt: "Find any change-of-control provisions in material contracts that could require consent, notice, or termination rights.",
+  },
+];
 
 const SUGGESTIONS = [
   "Analyze change of control",
@@ -17,12 +56,52 @@ export default function Assistant() {
   const [sending, setSending] = useState(false);
   const [contextTab, setContextTab] = useState("outputs");
   const [error, setError] = useState(null);
+
+  // Linked Vault Scope State (Harvey-style tag)
+  const [linkedVault, setLinkedVault] = useState(null);
+
+  // Toolbar & drawer states
+  const [activeFlyout, setActiveFlyout] = useState(null); // "new" | "bookmarks" | "knowledge" | "vault" | null
+  const [showRightPanel, setShowRightPanel] = useState(true);
+  const [improving, setImproving] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
+  const [bookmarks, setBookmarks] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("specterai_bookmarks") || "[]");
+    } catch {
+      return [];
+    }
+  });
+
+  // Vault & Knowledge drawer data
+  const [vaultProjects, setVaultProjects] = useState([]);
+  const [knowledgeSources, setKnowledgeSources] = useState([]);
+  const [searchingCorpus, setSearchingCorpus] = useState(false);
+  const [corpusQuery, setCorpusQuery] = useState("");
+  const [corpusResults, setCorpusResults] = useState([]);
+
   const messagesEndRef = useRef(null);
+  const textareaRef = useRef(null);
 
   // Load threads on mount
   useEffect(() => {
     chatApi.listThreads().then(setThreads).catch(() => setThreads([]));
   }, []);
+
+  // Load vault projects & knowledge sources on mount
+  useEffect(() => {
+    vaultApi.listProjects().then(setVaultProjects).catch(() => setVaultProjects([]));
+    knowledgeApi.listSources().then(setKnowledgeSources).catch(() => setKnowledgeSources([]));
+  }, []);
+
+  // Save bookmarks to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem("specterai_bookmarks", JSON.stringify(bookmarks));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [bookmarks]);
 
   // Load messages when thread changes
   useEffect(() => {
@@ -30,7 +109,8 @@ export default function Assistant() {
       setMessages([]);
       return;
     }
-    chatApi.getThread(activeThread.id)
+    chatApi
+      .getThread(activeThread.id)
       .then((data) => setMessages(data.messages || []))
       .catch(() => setMessages([]));
   }, [activeThread]);
@@ -41,9 +121,16 @@ export default function Assistant() {
   }, [messages]);
 
   const sendMessage = async (text) => {
-    const content = text || input.trim();
-    if (!content || sending) return;
+    const rawContent = text || input.trim();
+    if (!rawContent || sending) return;
+
+    // Build query with linked vault context if active
+    const backendContent = linkedVault
+      ? `[Scope / Matter: ${linkedVault.name}]\n\n${rawContent}`
+      : rawContent;
+
     setInput("");
+    setActiveFlyout(null);
     setSending(true);
     setError(null);
 
@@ -51,22 +138,24 @@ export default function Assistant() {
       let thread = activeThread;
       // Create new thread if none active
       if (!thread) {
-        thread = await chatApi.createThread(content.slice(0, 60), "assistant");
+        const titleText = rawContent.slice(0, 50);
+        thread = await chatApi.createThread(titleText, "assistant");
         setActiveThread(thread);
         setThreads((prev) => [thread, ...prev]);
       }
 
-      // Optimistically add user message
+      // Optimistically add user message with linked vault badge
       const userMsg = {
         id: "temp-" + Date.now(),
         role: "user",
-        content,
+        content: rawContent,
+        linkedScope: linkedVault?.name,
         created_at: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, userMsg]);
 
       // Send to backend and get response
-      const response = await chatApi.sendMessage(thread.id, content);
+      await chatApi.sendMessage(thread.id, backendContent);
       // Reload messages to get full server response
       const data = await chatApi.getThread(thread.id);
       setMessages(data.messages || []);
@@ -88,6 +177,127 @@ export default function Assistant() {
     setActiveThread(null);
     setMessages([]);
     setInput("");
+    setLinkedVault(null);
+  };
+
+  // Tool buttons action handlers
+  const handleToolClick = (toolId) => {
+    if (toolId === "new") {
+      startNewThread();
+      setActiveFlyout(activeFlyout === "new" ? null : "new");
+    } else if (toolId === "panel") {
+      setShowRightPanel(!showRightPanel);
+    } else {
+      setActiveFlyout(activeFlyout === toolId ? null : toolId);
+    }
+  };
+
+  const copyMessage = (id, text) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const toggleBookmark = (msg) => {
+    setBookmarks((prev) => {
+      const exists = prev.find((b) => b.id === msg.id);
+      if (exists) {
+        return prev.filter((b) => b.id !== msg.id);
+      }
+      return [
+        {
+          id: msg.id,
+          content: msg.content,
+          threadTitle: activeThread?.title || "Conversation",
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ];
+    });
+  };
+
+  const isBookmarked = (id) => bookmarks.some((b) => b.id === id);
+
+  const handleCorpusSearch = async (e) => {
+    e.preventDefault();
+    if (!corpusQuery.trim()) return;
+    setSearchingCorpus(true);
+    try {
+      const res = await knowledgeApi.query(corpusQuery, 3);
+      setCorpusResults(res.results || []);
+    } catch (err) {
+      console.error("Corpus query failed:", err);
+    } finally {
+      setSearchingCorpus(false);
+    }
+  };
+
+  // "✨ Improve" feature — turns rough queries into structured legal requests
+  const handleImprovePrompt = () => {
+    setImproving(true);
+    const trimmed = input.trim().toLowerCase();
+
+    let polished = "";
+    if (!trimmed) {
+      polished = linkedVault
+        ? `Find any change-of-control provisions in ${linkedVault.name} that could require consent, notice, or termination rights.`
+        : "Find any change-of-control provisions in material contracts that could require consent, notice, or termination rights.";
+    } else if (trimmed.includes("control") || trimmed.includes("change")) {
+      polished = "Find any change-of-control provisions in material contracts that could require consent, notice, or termination rights.";
+    } else if (trimmed.includes("non compete") || trimmed.includes("27")) {
+      polished = "Analyze the legal validity and enforceability of post-employment non-compete covenants under Section 27 of the Indian Contract Act, 1872, including judicial tests of reasonableness.";
+    } else if (trimmed.includes("166") || trimmed.includes("director")) {
+      polished = "Summarize Section 166 of the Companies Act, 2013. Detail statutory duties of directors, standard of care, and penal liabilities for non-compliance.";
+    } else if (trimmed.includes("sebi") || trimmed.includes("lodr")) {
+      polished = "Draft a comprehensive compliance checklist for listed entities under SEBI LODR Regulation 29 regarding prior board meeting disclosures.";
+    } else {
+      polished = `Conduct an in-depth legal analysis under Indian regulatory frameworks: ${input.trim()}. Cite applicable statutory provisions, landmark Supreme Court / High Court precedents, and provide risk recommendations.`;
+    }
+
+    setInput(polished);
+    setTimeout(() => {
+      setImproving(false);
+      textareaRef.current?.focus();
+    }, 250);
+  };
+
+  // Helper to cleanly parse and render message content
+  const renderMessageContent = (msg) => {
+    let content = msg.content || "";
+    let scopeTag = msg.linkedScope;
+
+    if (content.startsWith("[Scope / Matter:")) {
+      const match = content.match(/^\[Scope \/ Matter:\s*([^\]]+)\]\s*\n\n([\s\S]*)$/);
+      if (match) {
+        scopeTag = match[1];
+        content = match[2];
+      }
+    }
+
+    return (
+      <div>
+        {scopeTag && (
+          <div style={{ marginBottom: 6 }}>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                background: "rgba(60, 42, 30, 0.08)",
+                padding: "2px 8px",
+                borderRadius: 4,
+                fontSize: 11,
+                fontWeight: 600,
+                color: "var(--accent)",
+              }}
+            >
+              📁 {scopeTag}
+            </span>
+          </div>
+        )}
+        <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{content}</p>
+      </div>
+    );
   };
 
   return (
@@ -97,10 +307,10 @@ export default function Assistant() {
         {/* Thread header */}
         <div className="thread-header">
           <div className="thread-header-left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="3" /></svg>
-            <span className="thread-title">
-              {activeThread?.title || "New Conversation"}
-            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+            </svg>
+            <span className="thread-title">{activeThread?.title || "New Conversation"}</span>
             {activeThread && (
               <span className="thread-subtitle" style={{ cursor: "pointer" }} onClick={startNewThread}>
                 + New thread
@@ -109,24 +319,338 @@ export default function Assistant() {
           </div>
           <div className="thread-header-right">
             <button className="btn btn-sm" onClick={startNewThread}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
               New
             </button>
           </div>
         </div>
 
-        {/* Tool sidebar */}
+        {/* Tool sidebar (5 vertical options) */}
         <div className="thread-tools">
-          {[
-            <svg key="1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>,
-            <svg key="2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>,
-            <svg key="3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>,
-            <svg key="4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="9" y1="21" x2="9" y2="9" /></svg>,
-            <svg key="5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>,
-          ].map((icon, i) => (
-            <button key={i} className="thread-tool-btn">{icon}</button>
-          ))}
+          {/* 1: Plus / New Thread & Quick Prompts */}
+          <button
+            className={`thread-tool-btn ${activeFlyout === "new" ? "active" : ""}`}
+            title="New Thread & Quick Prompts (+)"
+            onClick={() => handleToolClick("new")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          </button>
+
+          {/* 2: Bookmark / Saved Insights */}
+          <button
+            className={`thread-tool-btn ${activeFlyout === "bookmarks" ? "active" : ""}`}
+            title="Saved Insights & Bookmarks"
+            onClick={() => handleToolClick("bookmarks")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+            </svg>
+          </button>
+
+          {/* 3: Globe / Statutory Knowledge Corpus */}
+          <button
+            className={`thread-tool-btn ${activeFlyout === "knowledge" ? "active" : ""}`}
+            title="Statutory Knowledge Corpus (Companies Act, SEBI, RBI)"
+            onClick={() => handleToolClick("knowledge")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+          </button>
+
+          {/* 4: Panels / Split View Toggle */}
+          <button
+            className={`thread-tool-btn ${showRightPanel ? "active" : ""}`}
+            title="Toggle Context Panel (Split View)"
+            onClick={() => handleToolClick("panel")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="3" y1="9" x2="21" y2="9" />
+              <line x1="9" y1="21" x2="9" y2="9" />
+            </svg>
+          </button>
+
+          {/* 5: Home / Vault Quick Reference */}
+          <button
+            className={`thread-tool-btn ${activeFlyout === "vault" || linkedVault ? "active" : ""}`}
+            title="Virtual Data Room & Vault Documents"
+            onClick={() => handleToolClick("vault")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+          </button>
         </div>
+
+        {/* ─── FLYOUT DRAWERS FOR SIDEBAR TOOLS ─── */}
+        {activeFlyout === "new" && (
+          <div className="thread-tools-flyout">
+            <div className="tools-flyout-header">
+              <div>
+                <div className="tools-flyout-title">Quick Prompts & Templates</div>
+                <div className="tools-flyout-sub">Indian Corporate & Regulatory Practice</div>
+              </div>
+              <button className="tools-flyout-close" onClick={() => setActiveFlyout(null)}>✕</button>
+            </div>
+            <div className="tools-flyout-body">
+              <button
+                className="btn btn-sm btn-primary"
+                style={{ width: "100%", justifyContent: "center" }}
+                onClick={() => {
+                  startNewThread();
+                  setActiveFlyout(null);
+                }}
+              >
+                + Start Fresh Blank Thread
+              </button>
+
+              <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", marginTop: 4 }}>
+                Ready-to-Run Legal Prompts
+              </div>
+
+              {QUICK_LEGAL_PROMPTS.map((p) => (
+                <div
+                  key={p.title}
+                  className="flyout-item-card"
+                  onClick={() => {
+                    setInput(p.prompt);
+                    setActiveFlyout(null);
+                    textareaRef.current?.focus();
+                  }}
+                >
+                  <div className="flyout-item-title">
+                    <span>{p.title}</span>
+                    <span className="badge" style={{ fontSize: 10 }}>{p.badge}</span>
+                  </div>
+                  <div className="flyout-item-desc">{p.prompt}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeFlyout === "bookmarks" && (
+          <div className="thread-tools-flyout">
+            <div className="tools-flyout-header">
+              <div>
+                <div className="tools-flyout-title">Saved Insights ({bookmarks.length})</div>
+                <div className="tools-flyout-sub">Bookmarked statutory analysis and clauses</div>
+              </div>
+              <button className="tools-flyout-close" onClick={() => setActiveFlyout(null)}>✕</button>
+            </div>
+            <div className="tools-flyout-body">
+              {bookmarks.length === 0 ? (
+                <div style={{ textAlign: "center", padding: "30px 10px", color: "var(--text-muted)", fontSize: 13 }}>
+                  <div style={{ fontSize: 24, marginBottom: 8 }}>🔖</div>
+                  No saved insights yet. Click the bookmark icon on any AI answer in the chat to save it here.
+                </div>
+              ) : (
+                bookmarks.map((b) => (
+                  <div key={b.id} className="flyout-item-card">
+                    <div className="flyout-item-title">
+                      <span>{b.threadTitle}</span>
+                      <button
+                        style={{ border: "none", background: "none", color: "var(--red)", cursor: "pointer", fontSize: 12 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setBookmarks((prev) => prev.filter((item) => item.id !== b.id));
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <div className="flyout-item-desc" style={{ maxHeight: 90, overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {b.content}
+                    </div>
+                    <div style={{ marginTop: 8, display: "flex", gap: 6 }}>
+                      <button
+                        className="btn btn-sm"
+                        style={{ padding: "2px 8px", fontSize: 11 }}
+                        onClick={() => copyMessage(b.id, b.content)}
+                      >
+                        {copiedId === b.id ? "Copied! ✓" : "Copy"}
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        style={{ padding: "2px 8px", fontSize: 11 }}
+                        onClick={() => {
+                          setInput((prev) => (prev ? `${prev}\n\n[Reference]: ${b.content.slice(0, 300)}` : `[Reference]: ${b.content.slice(0, 300)}`));
+                          setActiveFlyout(null);
+                        }}
+                      >
+                        Quote in Chat
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeFlyout === "knowledge" && (
+          <div className="thread-tools-flyout">
+            <div className="tools-flyout-header">
+              <div>
+                <div className="tools-flyout-title">Statutory Knowledge Base</div>
+                <div className="tools-flyout-sub">Indian legal corpora available for RAG</div>
+              </div>
+              <button className="tools-flyout-close" onClick={() => setActiveFlyout(null)}>✕</button>
+            </div>
+            <div className="tools-flyout-body">
+              <div style={{ fontSize: 12, color: "var(--text-dim)", lineHeight: 1.5 }}>
+                Every query is automatically grounded across indexed Indian statutes and precedents:
+              </div>
+
+              {[
+                { name: "Companies Act, 2013 & MCA Circulars", status: "Active", count: "470 Sections" },
+                { name: "SEBI (LODR & PIT) Regulations", status: "Active", count: "Regulations 1-100" },
+                { name: "RBI Digital Lending & NBFC Norms", status: "Active", count: "Latest circulars" },
+                { name: "DPDP Act, 2023 & IT Act", status: "Active", count: "44 Sections" },
+                { name: "Indian Contract Act, 1872", status: "Active", count: "Sections 1-238" },
+              ].map((s) => (
+                <div key={s.name} className="flyout-item-card" style={{ cursor: "default" }}>
+                  <div className="flyout-item-title">
+                    <span>{s.name}</span>
+                    <span className="badge badge-green" style={{ fontSize: 10 }}>● {s.status}</span>
+                  </div>
+                  <div className="flyout-item-desc">{s.count}</div>
+                </div>
+              ))}
+
+              <form onSubmit={handleCorpusSearch} style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>
+                  Quick Search Corpus
+                </div>
+                <input
+                  className="vault-search-input"
+                  style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "var(--bg-elevated)", boxSizing: "border-box" }}
+                  placeholder="e.g. Section 166 duties..."
+                  value={corpusQuery}
+                  onChange={(e) => setCorpusQuery(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="btn btn-sm btn-primary"
+                  style={{ width: "100%", marginTop: 6, justifyContent: "center" }}
+                  disabled={searchingCorpus}
+                >
+                  {searchingCorpus ? "Searching…" : "Search Statutes"}
+                </button>
+              </form>
+
+              {corpusResults.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {corpusResults.map((r, i) => (
+                    <div key={i} className="flyout-item-card" onClick={() => setInput(`Explain this statutory provision: ${r.title || r.text?.slice(0, 100)}`)}>
+                      <div className="flyout-item-title">{r.title || `Result ${i + 1}`}</div>
+                      <div className="flyout-item-desc">{r.text?.slice(0, 150)}…</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* VAULT REFERENCE FLYOUT DRAWER */}
+        {activeFlyout === "vault" && (
+          <div className="thread-tools-flyout">
+            <div className="tools-flyout-header">
+              <div>
+                <div className="tools-flyout-title">Link Virtual Data Room (Vault)</div>
+                <div className="tools-flyout-sub">Select a matter or folder to link to your chat bar</div>
+              </div>
+              <button className="tools-flyout-close" onClick={() => setActiveFlyout(null)}>✕</button>
+            </div>
+            <div className="tools-flyout-body">
+              <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
+                Click any project or folder to attach it as a scope badge above the type bar:
+              </div>
+
+              {/* Sample standard folders if none created yet */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div
+                  className="flyout-item-card"
+                  onClick={() => {
+                    setLinkedVault({ name: "Material Contracts", type: "Folder" });
+                    setActiveFlyout(null);
+                    if (!input.trim()) {
+                      setInput("Find any change-of-control provisions in material contracts that could require consent, notice, or termination rights.");
+                    }
+                  }}
+                >
+                  <div className="flyout-item-title">
+                    <span>📁 Material Contracts</span>
+                    <span className="badge" style={{ fontSize: 10 }}>Folder</span>
+                  </div>
+                  <div className="flyout-item-desc">
+                    Commercial agreements, vendor contracts, NDA, and supply terms.
+                  </div>
+                </div>
+
+                <div
+                  className="flyout-item-card"
+                  onClick={() => {
+                    setLinkedVault({ name: "Corporate Governance", type: "Folder" });
+                    setActiveFlyout(null);
+                    if (!input.trim()) {
+                      setInput("Review board resolutions and statutory registers for compliance under Companies Act 2013.");
+                    }
+                  }}
+                >
+                  <div className="flyout-item-title">
+                    <span>📁 Corporate Governance</span>
+                    <span className="badge" style={{ fontSize: 10 }}>Folder</span>
+                  </div>
+                  <div className="flyout-item-desc">
+                    Board minutes, AoA/MoA, shareholder agreements, and filings.
+                  </div>
+                </div>
+
+                {vaultProjects.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flyout-item-card"
+                    onClick={() => {
+                      setLinkedVault({ name: p.name, id: p.id, type: p.type });
+                      setActiveFlyout(null);
+                      if (!input.trim()) {
+                        setInput(`Find any change-of-control provisions in ${p.name} that could require consent, notice, or termination rights.`);
+                      }
+                    }}
+                  >
+                    <div className="flyout-item-title">
+                      <span>📁 {p.name}</span>
+                      <span className="badge" style={{ fontSize: 10 }}>{p.type}</span>
+                    </div>
+                    <div className="flyout-item-desc">
+                      Click to link this project badge to your type bar.
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <a
+                href="/vault"
+                className="btn btn-sm"
+                style={{ textAlign: "center", justifyContent: "center", marginTop: 8 }}
+              >
+                Go to Full Vault Manager ↗
+              </a>
+            </div>
+          </div>
+        )}
 
         {/* Messages */}
         <div className="thread-messages">
@@ -137,12 +661,30 @@ export default function Assistant() {
           )}
           {messages.map((msg) => (
             <div key={msg.id} className={`message message-${msg.role}`}>
-              <p style={{ whiteSpace: "pre-wrap" }}>{msg.content}</p>
+              {renderMessageContent(msg)}
+
+              {/* Message action buttons */}
+              {msg.role === "assistant" && (
+                <div className="message-actions">
+                  <button
+                    className="message-action-btn"
+                    onClick={() => copyMessage(msg.id, msg.content)}
+                  >
+                    {copiedId === msg.id ? "Copied! ✓" : "📋 Copy"}
+                  </button>
+                  <button
+                    className="message-action-btn"
+                    onClick={() => toggleBookmark(msg)}
+                  >
+                    {isBookmarked(msg.id) ? "★ Saved" : "🔖 Save"}
+                  </button>
+                </div>
+              )}
             </div>
           ))}
           {sending && (
             <div className="message message-assistant">
-              <p style={{ color: "var(--text-muted)" }}>SpecterAI is thinking…</p>
+              <p style={{ color: "var(--text-muted)" }}>SpecterAI is reasoning over legal corpus…</p>
             </div>
           )}
           {error && (
@@ -158,108 +700,247 @@ export default function Assistant() {
           <div className="suggestion-chips">
             {SUGGESTIONS.map((s) => (
               <button key={s} className="suggestion-chip" onClick={() => sendMessage(s)}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="9" y1="21" x2="9" y2="9" /></svg>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <line x1="3" y1="9" x2="21" y2="9" />
+                  <line x1="9" y1="21" x2="9" y2="9" />
+                </svg>
                 {s}
               </button>
             ))}
           </div>
         )}
 
-        {/* Input bar */}
-        <div className="chat-input-bar">
-          <button className="chat-input-icon">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-          </button>
-          <input
-            className="chat-input"
-            placeholder="Ask SpecterAI anything..."
+        {/* ─── HARVEY-STYLE CHAT INPUT CARD (Matches User's Target Design Exactly) ─── */}
+        <div className="chat-input-card">
+          {/* Top Row: Linked Vault Scope Badge (e.g. 📁 Material Contracts) */}
+          {linkedVault && (
+            <div className="chat-input-tags">
+              <span className="chat-vault-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>{linkedVault.name}</span>
+                <button
+                  type="button"
+                  className="chat-vault-remove"
+                  title="Remove linked scope"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLinkedVault(null);
+                  }}
+                >
+                  ✕
+                </button>
+              </span>
+            </div>
+          )}
+
+          {/* Middle Row: Multi-line Textarea */}
+          <textarea
+            ref={textareaRef}
+            className="chat-card-textarea"
+            rows={2}
+            placeholder={
+              linkedVault
+                ? `Find any change-of-control provisions in ${linkedVault.name} that could require consent, notice, or termination rights...`
+                : "Ask SpecterAI anything..."
+            }
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             disabled={sending}
           />
-          <div className="chat-input-actions">
-            <button className="chat-send-btn" disabled={!input.trim() || sending} onClick={() => sendMessage()}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
-            </button>
-          </div>
-        </div>
-      </div>
 
-      {/* ---- Right panel ---- */}
-      <div className="assistant-panel">
-        {/* Thread history */}
-        <div className="panel-section">
-          <div className="panel-section-header">
-            <span className="panel-section-title">Threads</span>
-            <span className="panel-progress-count">{threads.length} total</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {threads.length === 0 && (
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>No threads yet</span>
-            )}
-            {threads.slice(0, 8).map((t) => (
+          {/* Bottom Row: Actions Toolbar */}
+          <div className="chat-card-bottom">
+            {/* Left Action Buttons: Files, Sources, Improve */}
+            <div className="chat-card-actions-left">
               <button
-                key={t.id}
-                onClick={() => setActiveThread(t)}
-                style={{
-                  textAlign: "left",
-                  background: activeThread?.id === t.id ? "rgba(0,0,0,0.06)" : "transparent",
-                  border: "none",
-                  borderRadius: 6,
-                  padding: "6px 8px",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  color: "var(--text-primary)",
-                  fontFamily: "var(--font-body)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
+                type="button"
+                className={`chat-action-pill ${activeFlyout === "vault" || linkedVault ? "active" : ""}`}
+                onClick={() => setActiveFlyout(activeFlyout === "vault" ? null : "vault")}
+                title="Link files from Virtual Data Room"
               >
-                {t.title || "Untitled thread"}
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
+                Files
               </button>
-            ))}
-          </div>
-        </div>
 
-        {/* Context */}
-        <div className="panel-section">
-          <div className="panel-section-header">
-            <span className="panel-section-title">Context</span>
-          </div>
-          <div className="context-tabs">
-            <button className={`context-tab ${contextTab === "outputs" ? "active" : ""}`} onClick={() => setContextTab("outputs")}>Outputs</button>
-            <button className={`context-tab ${contextTab === "sources" ? "active" : ""}`} onClick={() => setContextTab("sources")}>Sources</button>
-          </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
-            {contextTab === "outputs" ? "No outputs yet" : "No sources cited"}
-          </div>
-        </div>
+              <button
+                type="button"
+                className={`chat-action-pill ${activeFlyout === "knowledge" ? "active" : ""}`}
+                onClick={() => setActiveFlyout(activeFlyout === "knowledge" ? null : "knowledge")}
+                title="Browse & ground in Indian Statutory Corpus"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="3" y1="21" x2="21" y2="21" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                  <polyline points="5 6 12 3 19 6" />
+                  <line x1="4" y1="10" x2="4" y2="21" />
+                  <line x1="20" y1="10" x2="20" y2="21" />
+                  <line x1="8" y1="14" x2="8" y2="17" />
+                  <line x1="12" y1="14" x2="12" y2="17" />
+                  <line x1="16" y1="14" x2="16" y2="17" />
+                </svg>
+                Sources
+              </button>
 
-        {/* Properties */}
-        <div className="panel-section">
-          <div className="panel-section-header">
-            <span className="panel-section-title">Properties</span>
-          </div>
-          <div className="property-rows">
-            <div className="property-row">
-              <span className="property-label">Agent</span>
-              <span className="property-value"><span className="property-dot" style={{ background: "#3c2a1e" }} /> SpecterAI</span>
+              <button
+                type="button"
+                className="chat-action-pill"
+                onClick={handleImprovePrompt}
+                disabled={improving}
+                title="Improve query with legal precision"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                </svg>
+                {improving ? "Polishing…" : "Improve"}
+              </button>
             </div>
-            <div className="property-row">
-              <span className="property-label">Knowledge</span>
-              <span className="property-value">
-                <span className="badge badge-green">Indian Statutes</span>
-              </span>
-            </div>
-            <div className="property-row">
-              <span className="property-label">Model</span>
-              <span className="property-value"><span className="property-dot" style={{ background: "#d4a96a" }} /> Llama 3.3 70B</span>
+
+            {/* Right Action Icons: Reasoning atom, Sliders filter, and Arrow send button */}
+            <div className="chat-card-actions-right">
+              <button
+                type="button"
+                className="chat-icon-action"
+                title="Deep Legal Reasoning (qwen/qwen3.8-27b on Groq)"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <circle cx="12" cy="12" r="3" />
+                  <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(45 12 12)" />
+                  <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-45 12 12)" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                className="chat-icon-action"
+                title="Statutory Corpus Filter & Tuning"
+                onClick={() => setActiveFlyout(activeFlyout === "knowledge" ? null : "knowledge")}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="4" y1="21" x2="4" y2="14" />
+                  <line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" />
+                  <line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="1" y1="14" x2="7" y2="14" />
+                  <line x1="9" y1="8" x2="15" y2="8" />
+                  <line x1="17" y1="16" x2="23" y2="16" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                className="chat-send-square-btn"
+                disabled={!input.trim() || sending}
+                onClick={() => sendMessage()}
+                title="Send Legal Query (Enter)"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </button>
             </div>
           </div>
         </div>
       </div>
+
+      {/* ---- Right panel (toggleable) ---- */}
+      {showRightPanel && (
+        <div className="assistant-panel">
+          {/* Thread history */}
+          <div className="panel-section">
+            <div className="panel-section-header">
+              <span className="panel-section-title">Threads</span>
+              <span className="panel-progress-count">{threads.length} total</span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {threads.length === 0 && (
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>No threads yet</span>
+              )}
+              {threads.slice(0, 8).map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setActiveThread(t)}
+                  style={{
+                    textAlign: "left",
+                    background: activeThread?.id === t.id ? "rgba(0,0,0,0.06)" : "transparent",
+                    border: "none",
+                    borderRadius: 6,
+                    padding: "6px 8px",
+                    cursor: "pointer",
+                    fontSize: 12,
+                    color: "var(--text-primary)",
+                    fontFamily: "var(--font-body)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {t.title || "Untitled thread"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Context */}
+          <div className="panel-section">
+            <div className="panel-section-header">
+              <span className="panel-section-title">Context</span>
+            </div>
+            <div className="context-tabs">
+              <button
+                className={`context-tab ${contextTab === "outputs" ? "active" : ""}`}
+                onClick={() => setContextTab("outputs")}
+              >
+                Outputs
+              </button>
+              <button
+                className={`context-tab ${contextTab === "sources" ? "active" : ""}`}
+                onClick={() => setContextTab("sources")}
+              >
+                Sources
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
+              {linkedVault ? `Linked Scope: 📁 ${linkedVault.name}` : contextTab === "outputs" ? "No outputs yet" : "Indian Statutes & Regulatory Corpus"}
+            </div>
+          </div>
+
+          {/* Properties */}
+          <div className="panel-section">
+            <div className="panel-section-header">
+              <span className="panel-section-title">Properties</span>
+            </div>
+            <div className="property-rows">
+              <div className="property-row">
+                <span className="property-label">Agent</span>
+                <span className="property-value">
+                  <span className="property-dot" style={{ background: "#3c2a1e" }} /> SpecterAI
+                </span>
+              </div>
+              <div className="property-row">
+                <span className="property-label">Knowledge</span>
+                <span className="property-value">
+                  <span className="badge badge-green">Indian Statutes</span>
+                </span>
+              </div>
+              <div className="property-row">
+                <span className="property-label">Model</span>
+                <span className="property-value">
+                  <span className="property-dot" style={{ background: "#d4a96a" }} /> qwen/qwen3.8-27b
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
