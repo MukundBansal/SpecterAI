@@ -364,10 +364,19 @@ def send_message(
         step_log.append({"done": True, "text": "Response generated"})
     except Exception as e:
         logger.error(f"LLM call failed: {e}")
-        ai_content = (
-            "I apologize, but I'm currently unable to process your request. "
-            "Please try again in a moment."
-        )
+        err_str = str(e).lower()
+        if "429" in err_str or "rate_limit" in err_str or "otpm" in err_str:
+            ai_content = (
+                "⚠️ **Rate Limit Reached (Groq Free Tier)**\n\n"
+                "The Groq API free tier has an Output Token Per Minute (OTPM) limit of 1,000 tokens. "
+                "Because recent answers were comprehensive, the per-minute quota was temporarily reached.\n\n"
+                "**What to do:** Please wait approximately 15–20 seconds and ask again."
+            )
+        else:
+            ai_content = (
+                "I apologize, but I'm currently unable to process your request. "
+                "Please try again in a moment."
+            )
         step_log.append({"done": False, "text": f"LLM error: {str(e)}"})
 
     # Save assistant message

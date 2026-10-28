@@ -13,7 +13,10 @@ class Settings(BaseSettings):
     services will be used for the rest.
     """
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(os.path.join(os.path.dirname(__file__), "..", "..", ".env"), ".env"),
+        extra="ignore",
+    )
 
     # Postgres (falls back to SQLite for local dev)
     database_url: str = f"sqlite:///{os.path.join(os.path.dirname(__file__), '..', '..', 'specterai_dev.db')}"

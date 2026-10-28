@@ -323,6 +323,229 @@ export default function Assistant() {
     }, 250);
   };
 
+// Helper to cleanly parse inline formatting (**bold**, *italic*, `code`, [Source N])
+const renderInlineLegalText = (text) => {
+  if (!text) return null;
+  // Clean raw malformed tokens like +* or *+
+  const t = text.replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**");
+
+  const tokens = [];
+  const regex = /(\*\*.*?\*\*|\*.*?\*|`.*?`|\[Source\s+\d+\])/g;
+  let lastIndex = 0;
+  let match;
+  let key = 0;
+
+  while ((match = regex.exec(t)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push(t.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**") && token.length >= 4) {
+      tokens.push(
+        <strong key={key++} className="legal-bold">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith("*") && token.endsWith("*") && token.length >= 2) {
+      tokens.push(
+        <em key={key++} className="legal-italic">
+          {token.slice(1, -1)}
+        </em>
+      );
+    } else if (token.startsWith("`") && token.endsWith("`") && token.length >= 2) {
+      tokens.push(
+        <code key={key++} className="legal-code">
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith("[Source") && token.endsWith("]")) {
+      tokens.push(
+        <span key={key++} className="legal-citation-tag">
+          {token}
+        </span>
+      );
+    } else {
+      tokens.push(token);
+    }
+    lastIndex = regex.lastIndex;
+  }
+  if (lastIndex < t.length) {
+    tokens.push(t.slice(lastIndex));
+  }
+  return tokens;
+};
+
+// Renders an assistant message as an executive, polished legal opinion document
+const LegalResponseView = ({ content }) => {
+  if (!content) return null;
+
+  // Clean raw artifacts (hashes, strange bullet tokens)
+  const cleaned = content
+    .replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**")
+    .replace(/^([ \t]*)#{1,6}[ \t]+/gm, "$1### ");
+
+  const lines = cleaned.split("\n");
+  const blocks = [];
+  let currentList = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      if (currentList) {
+        blocks.push(currentList);
+        currentList = null;
+      }
+      continue;
+    }
+
+    // Disclaimer check (e.g. *Disclaimer: ...*)
+    if (/^[\*_]*(?:disclaimer|note of caution):/i.test(trimmed)) {
+      if (currentList) {
+        blocks.push(currentList);
+        currentList = null;
+      }
+      const discText = trimmed
+        .replace(/^[\*_]*(?:disclaimer|note of caution):?[\*_]*/i, "")
+        .replace(/[\*_]+$/g, "")
+        .trim();
+      blocks.push({ type: "disclaimer", text: discText });
+      continue;
+    }
+
+    // Headings (e.g. "### 5. Title", "5. **Title**", or standalone "**Title:**")
+    const hashHeading = trimmed.match(/^#{1,6}\s*(.*)/);
+    const numBoldHeading = trimmed.match(/^([0-9]+\.)\s*\*{1,2}([^*]+)\*{1,2}:?$/);
+    const boldHeading = trimmed.match(/^\*{2}([^*]+)\*{2}:?$/);
+
+    if (hashHeading || numBoldHeading || boldHeading) {
+      if (currentList) {
+        blocks.push(currentList);
+        currentList = null;
+      }
+      let hText = "";
+      if (hashHeading) {
+        hText = hashHeading[1].replace(/\*{1,2}/g, "").trim();
+      } else if (numBoldHeading) {
+        hText = `${numBoldHeading[1]} ${numBoldHeading[2]}`.trim();
+      } else if (boldHeading) {
+        hText = boldHeading[1].trim();
+      }
+      blocks.push({ type: "heading", text: hText });
+      continue;
+    }
+
+    // Bullet items
+    const bulletMatch = trimmed.match(/^[•\*\-\+][ \t]+(.*)/);
+    if (bulletMatch) {
+      if (!currentList || currentList.type !== "bullet") {
+        if (currentList) blocks.push(currentList);
+        currentList = { type: "bullet", items: [] };
+      }
+      currentList.items.push(bulletMatch[1]);
+      continue;
+    }
+
+    // Numbered items
+    const numMatch = trimmed.match(/^([0-9]+)\.[ \t]+(.*)/);
+    if (numMatch) {
+      if (!currentList || currentList.type !== "number") {
+        if (currentList) blocks.push(currentList);
+        currentList = { type: "number", items: [] };
+      }
+      currentList.items.push({ num: numMatch[1], text: numMatch[2] });
+      continue;
+    }
+
+    // Blockquote
+    const quoteMatch = trimmed.match(/^>[ \t]+(.*)/);
+    if (quoteMatch) {
+      if (currentList) {
+        blocks.push(currentList);
+        currentList = null;
+      }
+      blocks.push({ type: "quote", text: quoteMatch[1] });
+      continue;
+    }
+
+    // Paragraph
+    if (currentList) {
+      blocks.push(currentList);
+      currentList = null;
+    }
+    blocks.push({ type: "paragraph", text: trimmed });
+  }
+
+  if (currentList) {
+    blocks.push(currentList);
+  }
+
+  return (
+    <div className="legal-response-view">
+      {blocks.map((block, idx) => {
+        if (block.type === "heading") {
+          return (
+            <h4 key={idx} className="legal-response-heading">
+              {renderInlineLegalText(block.text)}
+            </h4>
+          );
+        }
+        if (block.type === "paragraph") {
+          return (
+            <p key={idx} className="legal-response-p">
+              {renderInlineLegalText(block.text)}
+            </p>
+          );
+        }
+        if (block.type === "bullet") {
+          return (
+            <ul key={idx} className="legal-response-list">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="legal-response-list-item">
+                  <span className="legal-bullet-dot" />
+                  <span className="legal-item-content">{renderInlineLegalText(item)}</span>
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        if (block.type === "number") {
+          return (
+            <ol key={idx} className="legal-response-steps">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="legal-response-step">
+                  <span className="legal-step-num">{item.num}</span>
+                  <span className="legal-item-content">{renderInlineLegalText(item.text)}</span>
+                </li>
+              ))}
+            </ol>
+          );
+        }
+        if (block.type === "quote") {
+          return (
+            <blockquote key={idx} className="legal-response-quote">
+              {renderInlineLegalText(block.text)}
+            </blockquote>
+          );
+        }
+        if (block.type === "disclaimer") {
+          return (
+            <div key={idx} className="legal-response-disclaimer">
+              <div className="legal-disclaimer-header">
+                <span className="legal-disclaimer-icon">⚖️</span>
+                <span className="legal-disclaimer-title">LEGAL ADVISORY NOTICE</span>
+              </div>
+              <p className="legal-disclaimer-body">{block.text}</p>
+            </div>
+          );
+        }
+        return null;
+      })}
+    </div>
+  );
+};
+
   // Helper to cleanly parse and render message content
   const renderMessageContent = (msg) => {
     let content = msg.content || "";
@@ -359,7 +582,11 @@ export default function Assistant() {
             </span>
           </div>
         )}
-        <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{content}</p>
+        {msg.role === "assistant" ? (
+          <LegalResponseView content={content} />
+        ) : (
+          <p style={{ whiteSpace: "pre-wrap", margin: 0, fontSize: 14, lineHeight: 1.6 }}>{content}</p>
+        )}
 
         {/* Source citation badges */}
         {msg.role === "assistant" && Array.isArray(msg.cited_sources) && msg.cited_sources.length > 0 && (
