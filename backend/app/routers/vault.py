@@ -41,6 +41,32 @@ def list_projects(
     return [ProjectOut.model_validate(p) for p in projects]
 
 
+@router.get("/all-documents")
+def get_all_documents(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List all documents across all projects in the workspace."""
+    results = (
+        db.query(Document, Project)
+        .join(Project, Document.project_id == Project.id)
+        .filter(Project.workspace_id == current_user.workspace_id)
+        .order_by(Document.uploaded_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id": doc.id,
+            "filename": doc.filename,
+            "project_id": doc.project_id,
+            "project_name": proj.name,
+            "doc_type_tag": doc.doc_type_tag,
+            "uploaded_at": doc.uploaded_at.isoformat() if doc.uploaded_at else None,
+        }
+        for doc, proj in results
+    ]
+
+
 @router.post("/projects", response_model=ProjectOut, status_code=201)
 def create_project(
     body: ProjectCreate,

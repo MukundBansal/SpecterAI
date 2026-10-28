@@ -171,6 +171,7 @@ export const vaultApi = {
   deleteProject: (id) => apiDelete(`/api/vault/projects/${id}`),
   listDocuments: (projectId, search = "") =>
     apiGet(`/api/vault/projects/${projectId}/documents${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  listAllDocuments: () => apiGet("/api/vault/all-documents"),
   uploadDocument: (projectId, file) =>
     apiUpload(`/api/vault/projects/${projectId}/documents`, file),
   getDocument: (id) => apiGet(`/api/vault/documents/${id}`),
@@ -197,9 +198,16 @@ export const chatApi = {
   createThread: (title = null, module = "assistant") =>
     apiPost("/api/chat/threads", { title, module }),
   getThread: (id) => apiGet(`/api/chat/threads/${id}`),
-  deleteThread: (id) => apiDelete(`/api/chat/threads/${id}`),
-  sendMessage: (threadId, content, signal = null) =>
-    apiPost(`/api/chat/threads/${threadId}/messages`, { content }, signal),
+  sendMessage: (threadId, content, signal = null, vaultProjectId = null, vaultScopeName = null) =>
+    apiPost(
+      `/api/chat/threads/${threadId}/messages`,
+      {
+        content,
+        vault_project_id: vaultProjectId,
+        vault_scope_name: vaultScopeName,
+      },
+      signal
+    ),
 };
 
 // ---------- Workflows API ----------

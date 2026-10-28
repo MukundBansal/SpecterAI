@@ -75,6 +75,7 @@ export default function Assistant() {
 
   // Vault & Knowledge drawer data
   const [vaultProjects, setVaultProjects] = useState([]);
+  const [vaultDocuments, setVaultDocuments] = useState([]);
   const [knowledgeSources, setKnowledgeSources] = useState([]);
   const [searchingCorpus, setSearchingCorpus] = useState(false);
   const [corpusQuery, setCorpusQuery] = useState("");
@@ -109,9 +110,10 @@ export default function Assistant() {
     chatApi.listThreads().then(setThreads).catch(() => setThreads([]));
   }, []);
 
-  // Load vault projects & knowledge sources on mount
+  // Load vault projects, documents & knowledge sources on mount
   useEffect(() => {
     vaultApi.listProjects().then(setVaultProjects).catch(() => setVaultProjects([]));
+    vaultApi.listAllDocuments().then(setVaultDocuments).catch(() => setVaultDocuments([]));
     knowledgeApi.listSources().then(setKnowledgeSources).catch(() => setKnowledgeSources([]));
   }, []);
 
@@ -185,8 +187,14 @@ export default function Assistant() {
         setThreads((prev) => [thread, ...prev]);
       }
 
-      // Send to backend and get response with abort signal
-      await chatApi.sendMessage(thread.id, backendContent, controller.signal);
+      // Send to backend and get response with abort signal and linked vault context
+      await chatApi.sendMessage(
+        thread.id,
+        backendContent,
+        controller.signal,
+        linkedVault?.id || null,
+        linkedVault?.name || null
+      );
       // Reload messages to get full server response
       const data = await chatApi.getThread(thread.id);
       setMessages(data.messages || []);
@@ -328,6 +336,8 @@ export default function Assistant() {
       }
     }
 
+    const hasVaultSource = Array.isArray(msg.cited_sources) && msg.cited_sources.some((s) => s.source_id?.startsWith("vault:"));
+
     return (
       <div>
         {scopeTag && (
@@ -350,6 +360,42 @@ export default function Assistant() {
           </div>
         )}
         <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{content}</p>
+
+        {/* Source citation badges */}
+        {msg.role === "assistant" && Array.isArray(msg.cited_sources) && msg.cited_sources.length > 0 && (
+          <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+            <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>Citations:</span>
+            {msg.cited_sources.map((s, idx) => {
+              const isVault = s.source_id?.startsWith("vault:");
+              return (
+                <span
+                  key={idx}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    background: isVault ? "rgba(60, 42, 30, 0.07)" : "rgba(39, 174, 96, 0.08)",
+                    border: `1px solid ${isVault ? "rgba(60, 42, 30, 0.18)" : "rgba(39, 174, 96, 0.22)"}`,
+                    color: isVault ? "var(--text-main)" : "#27ae60",
+                    padding: "3px 8px",
+                    borderRadius: 4,
+                    fontSize: 11,
+                    fontWeight: 500,
+                  }}
+                  title={s.title}
+                >
+                  <span>{isVault ? "📄" : "⚖️"}</span>
+                  <span style={{ maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {s.title}
+                  </span>
+                  <span style={{ fontSize: 9, opacity: 0.75, marginLeft: 2 }}>
+                    {Math.round((s.score || 0.95) * 100)}%
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   };
@@ -628,56 +674,55 @@ export default function Assistant() {
               <button className="tools-flyout-close" onClick={() => setActiveFlyout(null)}>✕</button>
             </div>
             <div className="tools-flyout-body">
-              <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
-                Click any project or folder to attach it as a scope badge above the type bar:
+              <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 8 }}>
+                Click any document or project folder to link it to your chat bar:
               </div>
 
-              {/* Sample standard folders if none created yet */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div
-                  className="flyout-item-card"
-                  onClick={() => {
-                    setLinkedVault({ name: "Material Contracts", type: "Folder" });
-                    setActiveFlyout(null);
-                    if (!input.trim()) {
-                      setInput("Find any change-of-control provisions in material contracts that could require consent, notice, or termination rights.");
-                    }
-                  }}
-                >
-                  <div className="flyout-item-title">
-                    <span>📁 Material Contracts</span>
-                    <span className="badge" style={{ fontSize: 10 }}>Folder</span>
+              {/* Uploaded Documents List */}
+              {vaultDocuments.length > 0 && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>
+                    Uploaded Documents ({vaultDocuments.length})
                   </div>
-                  <div className="flyout-item-desc">
-                    Commercial agreements, vendor contracts, NDA, and supply terms.
-                  </div>
-                </div>
-
-                <div
-                  className="flyout-item-card"
-                  onClick={() => {
-                    setLinkedVault({ name: "Corporate Governance", type: "Folder" });
-                    setActiveFlyout(null);
-                    if (!input.trim()) {
-                      setInput("Review board resolutions and statutory registers for compliance under Companies Act 2013.");
-                    }
-                  }}
-                >
-                  <div className="flyout-item-title">
-                    <span>📁 Corporate Governance</span>
-                    <span className="badge" style={{ fontSize: 10 }}>Folder</span>
-                  </div>
-                  <div className="flyout-item-desc">
-                    Board minutes, AoA/MoA, shareholder agreements, and filings.
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    {vaultDocuments.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flyout-item-card"
+                        onClick={() => {
+                          setLinkedVault({ name: doc.filename, id: doc.project_id, docId: doc.id, type: "Document" });
+                          setActiveFlyout(null);
+                          if (!input.trim()) {
+                            setInput(`Summarize key terms, parties, and obligations in ${doc.filename}.`);
+                          }
+                        }}
+                      >
+                        <div className="flyout-item-title">
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            📄 {doc.filename}
+                          </span>
+                          <span className="badge" style={{ fontSize: 10 }}>{doc.project_name || "Vault"}</span>
+                        </div>
+                        <div className="flyout-item-desc">
+                          Click to link this document directly to your chat bar.
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
+              )}
 
+              {/* Vault Projects List */}
+              <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>
+                Vault Matters & Projects ({vaultProjects.length})
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {vaultProjects.map((p) => (
                   <div
                     key={p.id}
                     className="flyout-item-card"
                     onClick={() => {
-                      setLinkedVault({ name: p.name, id: p.id, type: p.type });
+                      setLinkedVault({ name: p.name, id: p.id, type: p.type || "Project" });
                       setActiveFlyout(null);
                       if (!input.trim()) {
                         setInput(`Find any change-of-control provisions in ${p.name} that could require consent, notice, or termination rights.`);
@@ -686,10 +731,10 @@ export default function Assistant() {
                   >
                     <div className="flyout-item-title">
                       <span>📁 {p.name}</span>
-                      <span className="badge" style={{ fontSize: 10 }}>{p.type}</span>
+                      <span className="badge" style={{ fontSize: 10 }}>{p.type || "Matter"}</span>
                     </div>
                     <div className="flyout-item-desc">
-                      Click to link this project badge to your type bar.
+                      Scope query across all documents in this project.
                     </div>
                   </div>
                 ))}
@@ -698,7 +743,7 @@ export default function Assistant() {
               <a
                 href="/vault"
                 className="btn btn-sm"
-                style={{ textAlign: "center", justifyContent: "center", marginTop: 8 }}
+                style={{ textAlign: "center", justifyContent: "center", marginTop: 10 }}
               >
                 Go to Full Vault Manager ↗
               </a>
@@ -993,8 +1038,58 @@ export default function Assistant() {
                 Sources
               </button>
             </div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
-              {linkedVault ? `Linked Scope: 📁 ${linkedVault.name}` : contextTab === "outputs" ? "No outputs yet" : "Indian Statutes & Regulatory Corpus"}
+            <div style={{ marginTop: 8 }}>
+              {linkedVault && (
+                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--accent)", marginBottom: 6 }}>
+                  Linked Scope: {linkedVault.type === "Document" ? "📄" : "📁"} {linkedVault.name}
+                </div>
+              )}
+
+              {contextTab === "sources" ? (
+                <div>
+                  {(() => {
+                    const latestWithSources = [...messages].reverse().find(
+                      (m) => m.role === "assistant" && Array.isArray(m.cited_sources) && m.cited_sources.length > 0
+                    );
+                    const sources = latestWithSources?.cited_sources || [];
+                    if (sources.length === 0) {
+                      return (
+                        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                          {linkedVault ? `Documents in ${linkedVault.name}` : "Indian Statutes & Regulatory Corpus"}
+                        </div>
+                      );
+                    }
+                    return (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
+                        {sources.map((src, i) => (
+                          <div
+                            key={i}
+                            style={{
+                              padding: "6px 8px",
+                              background: "rgba(60, 42, 30, 0.04)",
+                              borderRadius: 4,
+                              fontSize: 11,
+                              border: "1px solid rgba(60, 42, 30, 0.08)",
+                            }}
+                          >
+                            <div style={{ fontWeight: 600, color: "var(--text-main)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {src.source_id?.startsWith("vault:") ? "📄 " : "⚖️ "}
+                              {src.title}
+                            </div>
+                            <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 2 }}>
+                              Relevance score: {Math.round((src.score || 0.95) * 100)}%
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              ) : (
+                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  {messages.length > 0 ? "Legal analysis outputs active in chat" : "No outputs yet"}
+                </div>
+              )}
             </div>
           </div>
 

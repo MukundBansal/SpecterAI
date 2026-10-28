@@ -65,6 +65,8 @@ Icon\r
 # Large Datasets & Raw Data
 backend/data/
 data/
+backend/uploads/
+uploads/
 *.parquet
 *.arrow
 *.tar.gz
