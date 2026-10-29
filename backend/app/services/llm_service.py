@@ -69,7 +69,9 @@ def sanitize_legal_response(text: str) -> str:
     Cleans up any awkward markdown artifacts or broken tokens from LLM output:
     - Strips raw markdown hashtags (###, ##, #) from headers
     - Fixes malformed combined tokens (+*, *+, etc.)
+    - Removes dangling asterisks (e.g. 'Word:*' -> 'Word:')
     - Normalizes bullets and formatting so the response looks like an executive legal memo.
+    - Strips empty or trailing unfinished bullets so responses finish cleanly.
     """
     if not text:
         return ""
@@ -80,11 +82,23 @@ def sanitize_legal_response(text: str) -> str:
     # Fix broken tokens from smaller models like "+*", "*+", "* +", "+ *" into clean bold "**"
     text = re.sub(r"(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)", "**", text)
 
-    # Fix double bullet markers like "* *" or "* •"
-    text = re.sub(r"^[ \t]*[\*\-\+][ \t]*[\*\-\+][ \t]*", "• ", text, flags=re.MULTILINE)
+    # Clean dangling single asterisks attached to colons like "Legacy:*" or "FIR:*" -> "Legacy:" / "FIR:"
+    text = re.sub(r":\*(?!\*)", ":", text)
+
+    # Normalize bullet lines with bold text (e.g. '* **Section 441**' or '- **Legacy**' -> '• **Section 441**')
+    text = re.sub(r"^[ \t]*[\*\-\+][ \t]+(\*\*)", r"• \1", text, flags=re.MULTILINE)
+
+    # Normalize standard bullet markers with clean executive bullet '• '
+    text = re.sub(r"^[ \t]*[•\*\-\+][ \t]+", "• ", text, flags=re.MULTILINE)
+
+    # Remove empty bullet lines containing only a bullet marker
+    text = re.sub(r"^[ \t]*[•\*\-\+][ \t]*$", "", text, flags=re.MULTILINE)
 
     # Clean up trailing raw hashtags
     text = re.sub(r"[ \t]+#{1,6}[ \t]*$", "", text, flags=re.MULTILINE)
+
+    # Strip any dangling empty bullet markers at the very end of the response
+    text = re.sub(r"\n\s*[•\*\-\+]\s*$", "", text)
 
     return text.strip()
 
@@ -103,7 +117,7 @@ def chat_completion(
     messages: list[dict],
     model: Optional[str] = None,
     temperature: float = 0.3,
-    max_tokens: int = 750,
+    max_tokens: int = 2200,
 ) -> str:
     """Send a chat completion request to Groq and return the assistant's text."""
     client = _get_client()
@@ -148,7 +162,7 @@ def chat_completion(
 
     # If all models hit rate limit, wait 2 seconds and retry once with reduced max_tokens
     if last_error:
-        reduced_tokens = min(max_tokens, 400)
+        reduced_tokens = min(max_tokens, 1200)
         logger.info(f"Retrying with reduced tokens ({reduced_tokens}) after short pause...")
         time.sleep(2)
         for target_model in candidates:
@@ -249,6 +263,9 @@ def answer_legal_query(
         "EXECUTIVE PRESENTATION & FORMATTING STANDARDS:\n"
         "- NEVER output raw hashtags like '###', '##', or '#' in headings.\n"
         "- NEVER output broken markdown tokens like '+*', '*+', or messy bullet characters.\n"
+        "- NEVER output dangling asterisks like 'Word:*' or unclosed formatting markers.\n"
+        "- Write clean numbered section titles (e.g. '1. Executive Summary', '2. Statutory Provisions').\n"
+        "- For list labels, use standard bold text like '**Legacy:** Section 441 IPC' or '**New Code:** Section 313 BNS'.\n"
         "- Structure your advice cleanly using numbered sections or clear executive headers:\n"
         "  1. Executive Summary & Legal Assessment\n"
         "  2. Applicable Statutory Framework & Key Provisions\n"
@@ -257,6 +274,7 @@ def answer_legal_query(
         "  5. Strategic Counsel & Next Steps\n"
         "- Use clean bullet points (•) for itemized lists.\n"
         "- If context documents are provided from the Vault or corpus, cite them using [Source N].\n"
+        "- COMPLETION & INTEGRITY: Complete your entire analysis thoroughly. Do NOT stop abruptly or leave unfinished sentences or blank bullets. Complete all 5 sections cleanly.\n"
         "- Maintain an authoritative, protective, and objective legal tone throughout."
     )
 
@@ -284,7 +302,7 @@ def answer_legal_query(
 
     messages.append({"role": "user", "content": user_content})
 
-    raw_answer = chat_completion(messages=messages, temperature=0.3)
+    raw_answer = chat_completion(messages=messages, temperature=0.3, max_tokens=2200)
     clean_answer = sanitize_legal_response(raw_answer)
 
     return {

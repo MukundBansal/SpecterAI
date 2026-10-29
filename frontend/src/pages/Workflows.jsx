@@ -145,9 +145,10 @@ const TEMPLATES = [
 // Renders inline formatted elements (**bold**, *italic*, `code`, and risk badges)
 function renderWorkflowInline(text) {
   if (!text) return null;
-  const t = text.replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**");
+  let t = text.replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**");
+  t = t.replace(/:\*(?!\*)/g, ":");
 
-  const cleanText = t.replace(/^\*{2}([^*]+)\*{2}$/, "$1").trim().toUpperCase();
+  const cleanText = t.replace(/^\*{1,2}([^*]+)\*{1,2}$/, "$1").trim().toUpperCase();
   if (cleanText === "CRITICAL" || cleanText === "RED FLAG") {
     return <span className="workflow-risk-badge badge-critical">{cleanText}</span>;
   }
@@ -169,11 +170,12 @@ function renderWorkflowInline(text) {
 
   while ((match = regex.exec(t)) !== null) {
     if (match.index > lastIndex) {
-      tokens.push(t.slice(lastIndex, match.index));
+      const plain = t.slice(lastIndex, match.index).replace(/\*/g, "");
+      if (plain) tokens.push(plain);
     }
     const token = match[0];
     if (token.startsWith("**") && token.endsWith("**") && token.length >= 4) {
-      const inner = token.slice(2, -2);
+      const inner = token.slice(2, -2).replace(/^\*+|\*+$/g, "");
       const innerUpper = inner.trim().toUpperCase();
       if (innerUpper === "CRITICAL" || innerUpper === "RED FLAG") {
         tokens.push(<span key={key++} className="workflow-risk-badge badge-critical">{innerUpper}</span>);
@@ -187,16 +189,16 @@ function renderWorkflowInline(text) {
         tokens.push(<strong key={key++} className="legal-bold">{inner}</strong>);
       }
     } else if (token.startsWith("*") && token.endsWith("*") && token.length >= 2) {
-      tokens.push(<em key={key++} className="legal-italic">{token.slice(1, -1)}</em>);
+      const inner = token.slice(1, -1).replace(/^\*+|\*+$/g, "");
+      tokens.push(<strong key={key++} className="legal-bold">{inner}</strong>);
     } else if (token.startsWith("`") && token.endsWith("`") && token.length >= 2) {
       tokens.push(<code key={key++} className="legal-code">{token.slice(1, -1)}</code>);
-    } else {
-      tokens.push(token);
     }
     lastIndex = regex.lastIndex;
   }
   if (lastIndex < t.length) {
-    tokens.push(t.slice(lastIndex));
+    const plain = t.slice(lastIndex).replace(/\*/g, "");
+    if (plain) tokens.push(plain);
   }
   return tokens;
 }
@@ -206,7 +208,8 @@ function WorkflowReportView({ content }) {
 
   const cleaned = content
     .replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**")
-    .replace(/^([ \t]*)#{1,6}[ \t]+/gm, "$1### ");
+    .replace(/^([ \t]*)#{1,6}[ \t]+/gm, "$1### ")
+    .replace(/:\*(?!\*)/g, ":");
 
   const lines = cleaned.split("\n");
   const blocks = [];
@@ -217,7 +220,7 @@ function WorkflowReportView({ content }) {
     const rawLine = lines[i];
     const trimmed = rawLine.trim();
 
-    if (!trimmed) {
+    if (!trimmed || !/[A-Za-z0-9]/.test(trimmed)) {
       if (currentTable) { blocks.push(currentTable); currentTable = null; }
       if (currentList) { blocks.push(currentList); currentList = null; }
       continue;
@@ -240,7 +243,7 @@ function WorkflowReportView({ content }) {
       const cells = trimmed
         .slice(1, -1)
         .split("|")
-        .map((c) => c.trim());
+        .map((c) => c.trim().replace(/:\*(?!\*)/g, ":"));
 
       if (!currentTable) {
         currentTable = { type: "table", headers: cells, rows: [] };
@@ -258,14 +261,14 @@ function WorkflowReportView({ content }) {
     // Headings (### Title or **Title:**)
     const hashHeading = trimmed.match(/^#{1,6}\s*(.*)/);
     const numBoldHeading = trimmed.match(/^([0-9]+\.)\s*\*{1,2}([^*]+)\*{1,2}:?$/);
-    const boldHeading = trimmed.match(/^\*{2}([^*]+)\*{2}:?$/);
+    const boldHeading = trimmed.match(/^\*{1,2}([^*]+)\*{1,2}:?$/);
 
     if (hashHeading || numBoldHeading || boldHeading) {
       if (currentList) { blocks.push(currentList); currentList = null; }
       let hText = "";
-      if (hashHeading) hText = hashHeading[1].replace(/\*{1,2}/g, "").trim();
-      else if (numBoldHeading) hText = `${numBoldHeading[1]} ${numBoldHeading[2]}`.trim();
-      else if (boldHeading) hText = boldHeading[1].trim();
+      if (hashHeading) hText = hashHeading[1].replace(/\*/g, "").trim();
+      else if (numBoldHeading) hText = `${numBoldHeading[1]} ${numBoldHeading[2]}`.replace(/\*/g, "").trim();
+      else if (boldHeading) hText = boldHeading[1].replace(/\*/g, "").trim();
       blocks.push({ type: "heading", text: hText });
       continue;
     }
@@ -273,22 +276,28 @@ function WorkflowReportView({ content }) {
     // Numbered step
     const numMatch = trimmed.match(/^([0-9]+)\.[ \t]+(.*)/);
     if (numMatch) {
-      if (!currentList || currentList.type !== "number") {
-        if (currentList) blocks.push(currentList);
-        currentList = { type: "number", items: [] };
+      const numText = numMatch[2].trim();
+      if (numText && /[A-Za-z0-9]/.test(numText)) {
+        if (!currentList || currentList.type !== "number") {
+          if (currentList) blocks.push(currentList);
+          currentList = { type: "number", items: [] };
+        }
+        currentList.items.push({ num: numMatch[1], text: numText });
       }
-      currentList.items.push({ num: numMatch[1], text: numMatch[2] });
       continue;
     }
 
     // Bullet item
     const bulletMatch = trimmed.match(/^[•\*\-\+][ \t]+(.*)/);
     if (bulletMatch) {
-      if (!currentList || currentList.type !== "bullet") {
-        if (currentList) blocks.push(currentList);
-        currentList = { type: "bullet", items: [] };
+      const itemText = bulletMatch[1].trim();
+      if (itemText && /[A-Za-z0-9]/.test(itemText)) {
+        if (!currentList || currentList.type !== "bullet") {
+          if (currentList) blocks.push(currentList);
+          currentList = { type: "bullet", items: [] };
+        }
+        currentList.items.push(itemText);
       }
-      currentList.items.push(bulletMatch[1]);
       continue;
     }
 
@@ -838,7 +847,7 @@ export default function Workflows() {
             {/* Modal Footer */}
             <div className="workflow-modal-footer">
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                Model: <strong>qwen/qwen3.8-27b</strong> via Groq
+                Model: <strong>openai/gpt-oss-120b</strong> via Groq
               </span>
 
               {!activeRunResult && (

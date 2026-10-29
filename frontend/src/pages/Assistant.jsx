@@ -324,10 +324,13 @@ export default function Assistant() {
   };
 
 // Helper to cleanly parse inline formatting (**bold**, *italic*, `code`, [Source N])
+// Strips all unrendered asterisks and trailing symbols so raw '*' never shows in output.
 const renderInlineLegalText = (text) => {
   if (!text) return null;
-  // Clean raw malformed tokens like +* or *+
-  const t = text.replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**");
+  // Normalize malformed combined tokens like +* or *+
+  let t = text.replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**");
+  // Clean dangling asterisks attached to colons like "Legacy:*" -> "Legacy:"
+  t = t.replace(/:\*(?!\*)/g, ":");
 
   const tokens = [];
   const regex = /(\*\*.*?\*\*|\*.*?\*|`.*?`|\[Source\s+\d+\])/g;
@@ -337,21 +340,28 @@ const renderInlineLegalText = (text) => {
 
   while ((match = regex.exec(t)) !== null) {
     if (match.index > lastIndex) {
-      tokens.push(t.slice(lastIndex, match.index));
+      const plain = t.slice(lastIndex, match.index).replace(/\*/g, "");
+      if (plain) tokens.push(plain);
     }
     const token = match[0];
     if (token.startsWith("**") && token.endsWith("**") && token.length >= 4) {
-      tokens.push(
-        <strong key={key++} className="legal-bold">
-          {token.slice(2, -2)}
-        </strong>
-      );
+      const inner = token.slice(2, -2).replace(/^\*+|\*+$/g, "");
+      if (inner) {
+        tokens.push(
+          <strong key={key++} className="legal-bold">
+            {inner}
+          </strong>
+        );
+      }
     } else if (token.startsWith("*") && token.endsWith("*") && token.length >= 2) {
-      tokens.push(
-        <em key={key++} className="legal-italic">
-          {token.slice(1, -1)}
-        </em>
-      );
+      const inner = token.slice(1, -1).replace(/^\*+|\*+$/g, "");
+      if (inner) {
+        tokens.push(
+          <strong key={key++} className="legal-bold">
+            {inner}
+          </strong>
+        );
+      }
     } else if (token.startsWith("`") && token.endsWith("`") && token.length >= 2) {
       tokens.push(
         <code key={key++} className="legal-code">
@@ -364,13 +374,12 @@ const renderInlineLegalText = (text) => {
           {token}
         </span>
       );
-    } else {
-      tokens.push(token);
     }
     lastIndex = regex.lastIndex;
   }
   if (lastIndex < t.length) {
-    tokens.push(t.slice(lastIndex));
+    const plain = t.slice(lastIndex).replace(/\*/g, "");
+    if (plain) tokens.push(plain);
   }
   return tokens;
 };
@@ -379,10 +388,11 @@ const renderInlineLegalText = (text) => {
 const LegalResponseView = ({ content }) => {
   if (!content) return null;
 
-  // Clean raw artifacts (hashes, strange bullet tokens)
+  // Clean raw artifacts (hashes, strange bullet tokens, dangling asterisks)
   const cleaned = content
     .replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**")
-    .replace(/^([ \t]*)#{1,6}[ \t]+/gm, "$1### ");
+    .replace(/^([ \t]*)#{1,6}[ \t]+/gm, "$1### ")
+    .replace(/:\*(?!\*)/g, ":");
 
   const lines = cleaned.split("\n");
   const blocks = [];
@@ -392,7 +402,8 @@ const LegalResponseView = ({ content }) => {
     const rawLine = lines[i];
     const trimmed = rawLine.trim();
 
-    if (!trimmed) {
+    // Skip empty lines or lone symbols without text (e.g. abandoned '•' or '*' bullet points)
+    if (!trimmed || !/[A-Za-z0-9]/.test(trimmed)) {
       if (currentList) {
         blocks.push(currentList);
         currentList = null;
@@ -417,7 +428,7 @@ const LegalResponseView = ({ content }) => {
     // Headings (e.g. "### 5. Title", "5. **Title**", or standalone "**Title:**")
     const hashHeading = trimmed.match(/^#{1,6}\s*(.*)/);
     const numBoldHeading = trimmed.match(/^([0-9]+\.)\s*\*{1,2}([^*]+)\*{1,2}:?$/);
-    const boldHeading = trimmed.match(/^\*{2}([^*]+)\*{2}:?$/);
+    const boldHeading = trimmed.match(/^\*{1,2}([^*]+)\*{1,2}:?$/);
 
     if (hashHeading || numBoldHeading || boldHeading) {
       if (currentList) {
@@ -426,11 +437,11 @@ const LegalResponseView = ({ content }) => {
       }
       let hText = "";
       if (hashHeading) {
-        hText = hashHeading[1].replace(/\*{1,2}/g, "").trim();
+        hText = hashHeading[1].replace(/\*/g, "").trim();
       } else if (numBoldHeading) {
-        hText = `${numBoldHeading[1]} ${numBoldHeading[2]}`.trim();
+        hText = `${numBoldHeading[1]} ${numBoldHeading[2]}`.replace(/\*/g, "").trim();
       } else if (boldHeading) {
-        hText = boldHeading[1].trim();
+        hText = boldHeading[1].replace(/\*/g, "").trim();
       }
       blocks.push({ type: "heading", text: hText });
       continue;
@@ -439,22 +450,28 @@ const LegalResponseView = ({ content }) => {
     // Bullet items
     const bulletMatch = trimmed.match(/^[•\*\-\+][ \t]+(.*)/);
     if (bulletMatch) {
-      if (!currentList || currentList.type !== "bullet") {
-        if (currentList) blocks.push(currentList);
-        currentList = { type: "bullet", items: [] };
+      const itemText = bulletMatch[1].trim();
+      if (itemText && /[A-Za-z0-9]/.test(itemText)) {
+        if (!currentList || currentList.type !== "bullet") {
+          if (currentList) blocks.push(currentList);
+          currentList = { type: "bullet", items: [] };
+        }
+        currentList.items.push(itemText);
       }
-      currentList.items.push(bulletMatch[1]);
       continue;
     }
 
     // Numbered items
     const numMatch = trimmed.match(/^([0-9]+)\.[ \t]+(.*)/);
     if (numMatch) {
-      if (!currentList || currentList.type !== "number") {
-        if (currentList) blocks.push(currentList);
-        currentList = { type: "number", items: [] };
+      const numText = numMatch[2].trim();
+      if (numText && /[A-Za-z0-9]/.test(numText)) {
+        if (!currentList || currentList.type !== "number") {
+          if (currentList) blocks.push(currentList);
+          currentList = { type: "number", items: [] };
+        }
+        currentList.items.push({ num: numMatch[1], text: numText });
       }
-      currentList.items.push({ num: numMatch[1], text: numMatch[2] });
       continue;
     }
 
@@ -1161,7 +1178,7 @@ const LegalResponseView = ({ content }) => {
                   <button
                     type="button"
                     className="chat-icon-action"
-                    title="Deep Legal Reasoning (qwen/qwen3.8-27b on Groq)"
+                    title="Deep Legal Reasoning (openai/gpt-oss-120b on Groq)"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                       <circle cx="12" cy="12" r="3" />
@@ -1341,7 +1358,7 @@ const LegalResponseView = ({ content }) => {
               <div className="property-row">
                 <span className="property-label">Model</span>
                 <span className="property-value">
-                  <span className="property-dot" style={{ background: "#d4a96a" }} /> qwen/qwen3.8-27b
+                  <span className="property-dot" style={{ background: "#d4a96a" }} /> openai/gpt-oss-120b
                 </span>
               </div>
             </div>

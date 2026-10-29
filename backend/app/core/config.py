@@ -27,7 +27,7 @@ class Settings(BaseSettings):
 
     # Groq (optional — set to empty string to use a mock LLM)
     groq_api_key: str = ""
-    groq_model: str = "qwen/qwen3.8-27b"
+    groq_model: str = "openai/gpt-oss-120b"
 
     # Auth
     jwt_secret: str = "specterai-dev-secret-change-in-production"
