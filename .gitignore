@@ -41,6 +41,8 @@ frontend/.env
 *.db-wal
 *.sqlite
 *.sqlite3
+mongo_bin/
+mongo_data/
 
 # Node / Frontend
 node_modules/

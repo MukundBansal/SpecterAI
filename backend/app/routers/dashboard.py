@@ -1,22 +1,17 @@
 """
 Dashboard router — analytics and usage statistics for Command Center.
+MongoDB-backed (replaces SQLAlchemy).
 """
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.models.models import (
-    ChatThread,
-    Document,
-    PlaybookRun,
-    Project,
-    User,
-    UsageEvent,
-    WorkflowRun,
+    DOCUMENTS, PROJECTS, USAGE_EVENTS,
+    new_usage_event, to_schema,
 )
 from app.schemas.schemas import DashboardStats, UsageEventCreate, UsageEventOut
 
@@ -25,71 +20,45 @@ router = APIRouter()
 
 @router.get("/stats", response_model=DashboardStats)
 def get_stats(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Get dashboard statistics for the user's workspace."""
-    ws_id = current_user.workspace_id
+    ws_id = current_user["workspace_id"]
 
-    # Count documents
     project_ids = [
-        p.id for p in
-        db.query(Project.id).filter(Project.workspace_id == ws_id).all()
+        p["_id"] for p in db[PROJECTS].find({"workspace_id": ws_id}, {"_id": 1})
     ]
-    total_documents = (
-        db.query(func.count(Document.id))
-        .filter(Document.project_id.in_(project_ids))
-        .scalar()
-    ) if project_ids else 0
+    total_documents = db[DOCUMENTS].count_documents({"project_id": {"$in": project_ids}}) if project_ids else 0
 
-    # Count queries (chat messages sent by users)
-    total_queries = (
-        db.query(func.count(UsageEvent.id))
-        .filter(
-            UsageEvent.workspace_id == ws_id,
-            UsageEvent.event_type == "query_run",
-        )
-        .scalar()
-    ) or 0
+    total_queries = db[USAGE_EVENTS].count_documents({
+        "workspace_id": ws_id,
+        "event_type": "query_run",
+    })
 
-    # Count workflow runs
-    total_workflow_runs = (
-        db.query(func.count(UsageEvent.id))
-        .filter(
-            UsageEvent.workspace_id == ws_id,
-            UsageEvent.event_type == "workflow_run",
-        )
-        .scalar()
-    ) or 0
+    total_workflow_runs = db[USAGE_EVENTS].count_documents({
+        "workspace_id": ws_id,
+        "event_type": "workflow_run",
+    })
 
-    # Count playbook runs
-    total_playbook_runs = (
-        db.query(func.count(UsageEvent.id))
-        .filter(
-            UsageEvent.workspace_id == ws_id,
-            UsageEvent.event_type == "playbook_run",
-        )
-        .scalar()
-    ) or 0
+    total_playbook_runs = db[USAGE_EVENTS].count_documents({
+        "workspace_id": ws_id,
+        "event_type": "playbook_run",
+    })
 
-    # Active users (users who have events in the last 30 days)
     thirty_days_ago = datetime.utcnow() - timedelta(days=30)
-    active_users = (
-        db.query(func.count(func.distinct(UsageEvent.user_id)))
-        .filter(
-            UsageEvent.workspace_id == ws_id,
-            UsageEvent.created_at >= thirty_days_ago,
-        )
-        .scalar()
-    ) or 0
+    active_users = len(
+        db[USAGE_EVENTS].distinct("user_id", {
+            "workspace_id": ws_id,
+            "created_at": {"$gte": thirty_days_ago},
+        })
+    )
 
-    # Recent events
-    recent_events = (
-        db.query(UsageEvent)
-        .filter(UsageEvent.workspace_id == ws_id)
-        .order_by(UsageEvent.created_at.desc())
+    recent_events = list(
+        db[USAGE_EVENTS]
+        .find({"workspace_id": ws_id})
+        .sort("created_at", -1)
         .limit(20)
-        .all()
     )
 
     return DashboardStats(
@@ -98,7 +67,7 @@ def get_stats(
         total_workflow_runs=total_workflow_runs,
         total_playbook_runs=total_playbook_runs,
         active_users=active_users,
-        recent_events=[UsageEventOut.model_validate(e) for e in recent_events],
+        recent_events=[UsageEventOut(**to_schema(e)) for e in recent_events],
     )
 
 
@@ -106,36 +75,36 @@ def get_stats(
 def list_events(
     event_type: str = Query(None),
     limit: int = Query(50, le=200),
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """List usage events for the workspace."""
-    query = (
-        db.query(UsageEvent)
-        .filter(UsageEvent.workspace_id == current_user.workspace_id)
-    )
+    query_filter: dict = {"workspace_id": current_user["workspace_id"]}
     if event_type:
-        query = query.filter(UsageEvent.event_type == event_type)
+        query_filter["event_type"] = event_type
 
-    events = query.order_by(UsageEvent.created_at.desc()).limit(limit).all()
-    return [UsageEventOut.model_validate(e) for e in events]
+    events = list(
+        db[USAGE_EVENTS]
+        .find(query_filter)
+        .sort("created_at", -1)
+        .limit(limit)
+    )
+    return [UsageEventOut(**to_schema(e)) for e in events]
 
 
 @router.post("/events", response_model=UsageEventOut, status_code=201)
 def log_event(
     body: UsageEventCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Manually log a usage event."""
-    event = UsageEvent(
-        workspace_id=current_user.workspace_id,
-        user_id=current_user.id,
+    event = new_usage_event(
+        workspace_id=current_user["workspace_id"],
+        user_id=current_user["id"],
         event_type=body.event_type,
         related_entity_type=body.related_entity_type,
         related_entity_id=body.related_entity_id,
     )
-    db.add(event)
-    db.commit()
-    db.refresh(event)
-    return UsageEventOut.model_validate(event)
+    db[USAGE_EVENTS].insert_one(event)
+    return UsageEventOut(**to_schema(event))

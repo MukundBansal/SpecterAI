@@ -1,21 +1,17 @@
 """
 Review Tables router — create, manage, and auto-populate review tables.
+MongoDB-backed (replaces SQLAlchemy).
 """
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.models.models import (
-    Document,
-    Project,
-    ReviewTable,
-    ReviewTableCell,
-    ReviewTableColumn,
-    User,
-    UsageEvent,
+    DOCUMENTS, PROJECTS, REVIEW_TABLE_CELLS, REVIEW_TABLE_COLUMNS, REVIEW_TABLES, USAGE_EVENTS,
+    new_review_table, new_review_table_cell, new_review_table_column, new_usage_event, to_schema,
 )
 from app.schemas.schemas import (
     ReviewTableCellOut,
@@ -33,226 +29,185 @@ router = APIRouter()
 
 @router.get("/", response_model=list[ReviewTableOut])
 def list_tables(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """List all review tables accessible to the user."""
-    # Get projects in workspace
     project_ids = [
-        p.id for p in
-        db.query(Project.id)
-        .filter(Project.workspace_id == current_user.workspace_id)
-        .all()
+        p["_id"] for p in db[PROJECTS].find(
+            {"workspace_id": current_user["workspace_id"]}, {"_id": 1}
+        )
     ]
-    tables = (
-        db.query(ReviewTable)
-        .filter(ReviewTable.project_id.in_(project_ids))
-        .order_by(ReviewTable.created_at.desc())
-        .all()
+    tables = list(
+        db[REVIEW_TABLES]
+        .find({"project_id": {"$in": project_ids}})
+        .sort("created_at", -1)
     )
-    return [ReviewTableOut.model_validate(t) for t in tables]
+    return [ReviewTableOut(**to_schema(t)) for t in tables]
 
 
 @router.post("/", response_model=ReviewTableOut, status_code=201)
 def create_table(
     body: ReviewTableCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Create a new review table."""
-    # Verify project access
-    project = db.query(Project).filter(
-        Project.id == body.project_id,
-        Project.workspace_id == current_user.workspace_id,
-    ).first()
+    project = db[PROJECTS].find_one({
+        "_id": body.project_id,
+        "workspace_id": current_user["workspace_id"],
+    })
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    table = ReviewTable(
-        name=body.name,
-        project_id=body.project_id,
-    )
-    db.add(table)
-    db.commit()
-    db.refresh(table)
-    return ReviewTableOut.model_validate(table)
+    table = new_review_table(name=body.name, project_id=body.project_id)
+    db[REVIEW_TABLES].insert_one(table)
+    return ReviewTableOut(**to_schema(table))
 
 
 @router.get("/{table_id}", response_model=ReviewTableDetail)
 def get_table(
     table_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Get a review table with columns and cells."""
-    table = db.query(ReviewTable).filter(ReviewTable.id == table_id).first()
+    table = db[REVIEW_TABLES].find_one({"_id": table_id})
     if not table:
         raise HTTPException(status_code=404, detail="Review table not found")
 
-    # Verify access
-    project = db.query(Project).filter(
-        Project.id == table.project_id,
-        Project.workspace_id == current_user.workspace_id,
-    ).first()
+    project = db[PROJECTS].find_one({
+        "_id": table["project_id"],
+        "workspace_id": current_user["workspace_id"],
+    })
     if not project:
         raise HTTPException(status_code=404, detail="Review table not found")
 
-    columns = (
-        db.query(ReviewTableColumn)
-        .filter(ReviewTableColumn.table_id == table_id)
-        .order_by(ReviewTableColumn.order_index.asc())
-        .all()
+    columns = list(
+        db[REVIEW_TABLE_COLUMNS]
+        .find({"table_id": table_id})
+        .sort("order_index", 1)
     )
-
-    cells = (
-        db.query(ReviewTableCell)
-        .filter(ReviewTableCell.table_id == table_id)
-        .all()
-    )
+    cells = list(db[REVIEW_TABLE_CELLS].find({"table_id": table_id}))
 
     return ReviewTableDetail(
-        table=ReviewTableOut.model_validate(table),
-        columns=[ReviewTableColumnOut.model_validate(c) for c in columns],
-        cells=[ReviewTableCellOut.model_validate(c) for c in cells],
+        table=ReviewTableOut(**to_schema(table)),
+        columns=[ReviewTableColumnOut(**to_schema(c)) for c in columns],
+        cells=[ReviewTableCellOut(**to_schema(c)) for c in cells],
     )
 
 
 @router.delete("/{table_id}", status_code=204)
 def delete_table(
     table_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Delete a review table."""
-    table = db.query(ReviewTable).filter(ReviewTable.id == table_id).first()
+    table = db[REVIEW_TABLES].find_one({"_id": table_id})
     if not table:
         raise HTTPException(status_code=404, detail="Review table not found")
 
-    db.query(ReviewTableCell).filter(ReviewTableCell.table_id == table_id).delete()
-    db.query(ReviewTableColumn).filter(ReviewTableColumn.table_id == table_id).delete()
-    db.delete(table)
-    db.commit()
+    db[REVIEW_TABLE_CELLS].delete_many({"table_id": table_id})
+    db[REVIEW_TABLE_COLUMNS].delete_many({"table_id": table_id})
+    db[REVIEW_TABLES].delete_one({"_id": table_id})
 
 
 @router.post("/{table_id}/columns", response_model=ReviewTableColumnOut, status_code=201)
 def add_column(
     table_id: str,
     body: ReviewTableColumnCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Add a column to a review table."""
-    table = db.query(ReviewTable).filter(ReviewTable.id == table_id).first()
+    table = db[REVIEW_TABLES].find_one({"_id": table_id})
     if not table:
         raise HTTPException(status_code=404, detail="Review table not found")
 
-    column = ReviewTableColumn(
+    column = new_review_table_column(
         table_id=table_id,
         type=body.type,
         header=body.header,
         extraction_query=body.extraction_query,
         order_index=body.order_index,
     )
-    db.add(column)
-    db.commit()
-    db.refresh(column)
-    return ReviewTableColumnOut.model_validate(column)
+    db[REVIEW_TABLE_COLUMNS].insert_one(column)
+    return ReviewTableColumnOut(**to_schema(column))
 
 
 @router.post("/{table_id}/populate", response_model=ReviewTableDetail)
 def populate_table(
     table_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
-    """
-    Auto-populate a review table by extracting values from all documents
-    in the project using the LLM.
-    """
-    table = db.query(ReviewTable).filter(ReviewTable.id == table_id).first()
+    """Auto-populate a review table by extracting values from all documents."""
+    table = db[REVIEW_TABLES].find_one({"_id": table_id})
     if not table:
         raise HTTPException(status_code=404, detail="Review table not found")
 
-    # Verify access
-    project = db.query(Project).filter(
-        Project.id == table.project_id,
-        Project.workspace_id == current_user.workspace_id,
-    ).first()
+    project = db[PROJECTS].find_one({
+        "_id": table["project_id"],
+        "workspace_id": current_user["workspace_id"],
+    })
     if not project:
         raise HTTPException(status_code=404, detail="Review table not found")
 
-    # Get columns and documents
-    columns = (
-        db.query(ReviewTableColumn)
-        .filter(ReviewTableColumn.table_id == table_id)
-        .order_by(ReviewTableColumn.order_index.asc())
-        .all()
+    columns = list(
+        db[REVIEW_TABLE_COLUMNS]
+        .find({"table_id": table_id})
+        .sort("order_index", 1)
     )
     if not columns:
         raise HTTPException(status_code=400, detail="Table has no columns")
 
-    documents = (
-        db.query(Document)
-        .filter(Document.project_id == table.project_id)
-        .all()
-    )
+    documents = list(db[DOCUMENTS].find({"project_id": table["project_id"]}))
     if not documents:
         raise HTTPException(status_code=400, detail="Project has no documents")
 
-    # Extract values for each document × column combination
-    new_cells = []
     for doc in documents:
-        if not doc.extracted_text:
+        if not doc.get("extracted_text"):
             continue
         for col in columns:
-            # Check if cell already exists
-            existing = db.query(ReviewTableCell).filter(
-                ReviewTableCell.table_id == table_id,
-                ReviewTableCell.document_id == doc.id,
-                ReviewTableCell.column_id == col.id,
-            ).first()
+            existing = db[REVIEW_TABLE_CELLS].find_one({
+                "table_id": table_id,
+                "document_id": doc["_id"],
+                "column_id": col["_id"],
+            })
             if existing:
                 continue
 
             try:
                 value = llm_service.extract_cell_value(
-                    document_text=doc.extracted_text,
-                    extraction_query=col.extraction_query,
+                    document_text=doc["extracted_text"],
+                    extraction_query=col["extraction_query"],
                 )
             except Exception as e:
                 logger.error(f"Cell extraction failed: {e}")
                 value = "Extraction failed"
 
-            cell = ReviewTableCell(
+            cell = new_review_table_cell(
                 table_id=table_id,
-                document_id=doc.id,
-                column_id=col.id,
+                document_id=doc["_id"],
+                column_id=col["_id"],
                 value=value,
             )
-            db.add(cell)
-            new_cells.append(cell)
+            db[REVIEW_TABLE_CELLS].insert_one(cell)
 
-    # Log usage event
-    event = UsageEvent(
-        workspace_id=current_user.workspace_id,
-        user_id=current_user.id,
+    event = new_usage_event(
+        workspace_id=current_user["workspace_id"],
+        user_id=current_user["id"],
         event_type="document_processed",
         related_entity_type="review_table",
         related_entity_id=table_id,
     )
-    db.add(event)
+    db[USAGE_EVENTS].insert_one(event)
 
-    db.commit()
-
-    # Return updated table
-    all_cells = (
-        db.query(ReviewTableCell)
-        .filter(ReviewTableCell.table_id == table_id)
-        .all()
-    )
+    all_cells = list(db[REVIEW_TABLE_CELLS].find({"table_id": table_id}))
 
     return ReviewTableDetail(
-        table=ReviewTableOut.model_validate(table),
-        columns=[ReviewTableColumnOut.model_validate(c) for c in columns],
-        cells=[ReviewTableCellOut.model_validate(c) for c in all_cells],
+        table=ReviewTableOut(**to_schema(table)),
+        columns=[ReviewTableColumnOut(**to_schema(c)) for c in columns],
+        cells=[ReviewTableCellOut(**to_schema(c)) for c in all_cells],
     )

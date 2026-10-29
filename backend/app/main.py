@@ -1,5 +1,6 @@
 """
 SpecterAI backend — FastAPI application entry point.
+MongoDB-backed (replaces SQLAlchemy/SQLite).
 """
 import logging
 
@@ -7,8 +8,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import Base, engine
-from app.models import models  # noqa: F401 — registers all models on Base.metadata
 from app.routers import (
     auth,
     chat,
@@ -45,16 +44,40 @@ app.add_middleware(
 
 @app.on_event("startup")
 def startup():
-    """Create tables and log config on startup."""
+    """Connect to MongoDB, create indexes, and log config on startup."""
+    from app.core.database import get_db
+    from app.models.models import (
+        INDIAN_LAW_CORPUS, USERS, KNOWLEDGE_SOURCES,
+        CHAT_THREADS, PROJECTS, WORKFLOWS, WORKFLOW_RUNS,
+    )
+
     logger.info(f"Environment: {settings.env}")
-    logger.info(f"Database: {'SQLite' if settings.is_sqlite else 'PostgreSQL'}")
+    logger.info(f"MongoDB: {settings.mongodb_url} / db={settings.mongodb_db}")
     logger.info(f"Qdrant: {'configured' if settings.has_qdrant else 'not configured (vector features disabled)'}")
     logger.info(f"Groq LLM: {'configured' if settings.has_groq else 'not configured (mock responses enabled)'}")
 
-    # Auto-create tables (for development). In production, use Alembic migrations.
-    if settings.env == "development":
-        Base.metadata.create_all(bind=engine)
-        logger.info("Database tables created/verified")
+    db = get_db()
+
+    # Core indexes
+    db[USERS].create_index("email", unique=True)
+
+    # Text index for Indian Law corpus (FTS replacement)
+    try:
+        db[INDIAN_LAW_CORPUS].create_index(
+            [("prompt", "text"), ("response", "text"), ("category", "text")],
+            name="indian_law_text_idx",
+            background=True,
+        )
+    except Exception:
+        pass  # Index may already exist
+
+    # Supporting indexes for performance
+    db[PROJECTS].create_index("workspace_id")
+    db[CHAT_THREADS].create_index("user_id")
+    db[WORKFLOWS].create_index("owner_id")
+    db[WORKFLOW_RUNS].create_index("user_id")
+
+    logger.info("MongoDB indexes verified/created")
 
 
 @app.get("/health")
@@ -62,7 +85,7 @@ def health():
     return {
         "status": "ok",
         "env": settings.env,
-        "database": "sqlite" if settings.is_sqlite else "postgresql",
+        "database": "mongodb",
         "qdrant": settings.has_qdrant,
         "llm": settings.has_groq,
     }

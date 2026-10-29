@@ -1,15 +1,15 @@
 """
 Knowledge router — manage knowledge sources and perform RAG queries.
+MongoDB-backed (replaces SQLAlchemy).
 """
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.models.models import KnowledgeSource, User
+from app.models.models import KNOWLEDGE_SOURCES, new_knowledge_source, to_schema
 from app.schemas.schemas import (
     KnowledgeQueryRequest,
     KnowledgeQueryResponse,
@@ -17,7 +17,7 @@ from app.schemas.schemas import (
     KnowledgeSourceCreate,
     KnowledgeSourceOut,
 )
-from app.services import corpus_service, llm_service, vector_service
+from app.services import corpus_service, vector_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -25,8 +25,8 @@ router = APIRouter()
 
 @router.get("/corpus/stats")
 def get_corpus_statistics(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Get metadata and statistics about the integrated Indian Law corpus."""
     return corpus_service.get_corpus_stats(db)
@@ -34,96 +34,91 @@ def get_corpus_statistics(
 
 @router.get("/sources", response_model=list[KnowledgeSourceOut])
 def list_sources(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """List all knowledge sources."""
-    sources = db.query(KnowledgeSource).order_by(KnowledgeSource.created_at.desc()).all()
-    return [KnowledgeSourceOut.model_validate(s) for s in sources]
+    sources = list(db[KNOWLEDGE_SOURCES].find().sort("created_at", -1))
+    return [KnowledgeSourceOut(**to_schema(s)) for s in sources]
 
 
 @router.post("/sources", response_model=KnowledgeSourceOut, status_code=201)
 def create_source(
     body: KnowledgeSourceCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Add a new knowledge source and embed it in the vector store."""
-    source = KnowledgeSource(
+    source = new_knowledge_source(
         title=body.title,
         jurisdiction=body.jurisdiction,
         source_text=body.source_text,
     )
-    db.add(source)
-    db.flush()
 
-    # Embed in Qdrant
     try:
         point_id = vector_service.upsert_document(
             text=body.source_text[:2000],
             metadata={
-                "source_id": source.id,
+                "source_id": source["_id"],
                 "title": body.title,
                 "jurisdiction": body.jurisdiction,
             },
         )
-        source.qdrant_point_id = point_id
+        source["qdrant_point_id"] = point_id
     except Exception as e:
         logger.error(f"Failed to embed knowledge source: {e}")
 
-    db.commit()
-    db.refresh(source)
-    return KnowledgeSourceOut.model_validate(source)
+    db[KNOWLEDGE_SOURCES].insert_one(source)
+    return KnowledgeSourceOut(**to_schema(source))
 
 
 @router.get("/sources/{source_id}", response_model=KnowledgeSourceOut)
 def get_source(
     source_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Get a specific knowledge source."""
-    source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
+    source = db[KNOWLEDGE_SOURCES].find_one({"_id": source_id})
     if not source:
         raise HTTPException(status_code=404, detail="Knowledge source not found")
-    return KnowledgeSourceOut.model_validate(source)
+    return KnowledgeSourceOut(**to_schema(source))
 
 
 @router.delete("/sources/{source_id}", status_code=204)
 def delete_source(
     source_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Delete a knowledge source."""
-    source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
+    source = db[KNOWLEDGE_SOURCES].find_one({"_id": source_id})
     if not source:
         raise HTTPException(status_code=404, detail="Knowledge source not found")
 
-    if source.qdrant_point_id:
+    if source.get("qdrant_point_id"):
         try:
-            vector_service.delete_point(source.qdrant_point_id)
+            vector_service.delete_point(source["qdrant_point_id"])
         except Exception:
             pass
 
-    db.delete(source)
-    db.commit()
+    db[KNOWLEDGE_SOURCES].delete_one({"_id": source_id})
 
 
 @router.post("/query", response_model=KnowledgeQueryResponse)
 def query_knowledge(
     body: KnowledgeQueryRequest,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """
-    RAG query — search Indian Law corpus (FTS5) + vector store, retrieve
-    relevant chunks, then answer using the LLM with cited sources.
+    RAG query — search Indian Law corpus + vector store, retrieve
+    relevant chunks, then return cited sources.
     """
     results = []
     context_chunks = []
 
-    # 1) Search Indian Law FTS corpus (primary — 47,789 Q&A & case pairs)
+    # 1) Search Indian Law corpus (MongoDB text search)
     try:
         corpus_hits = corpus_service.search_corpus(db=db, query=body.query, limit=body.top_k)
         for hit in corpus_hits:
@@ -150,10 +145,8 @@ def query_knowledge(
             for hit in search_results:
                 payload = hit.get("payload", {})
                 source_id = payload.get("source_id", "")
-
-                source = db.query(KnowledgeSource).filter(KnowledgeSource.id == source_id).first()
-                snippet = source.source_text[:500] if source else payload.get("title", "")
-
+                source = db[KNOWLEDGE_SOURCES].find_one({"_id": source_id})
+                snippet = source["source_text"][:500] if source else payload.get("title", "")
                 context_chunks.append(snippet)
                 results.append(
                     KnowledgeQueryResult(
@@ -170,10 +163,10 @@ def query_knowledge(
     # 3) Keyword search on user-uploaded KnowledgeSources
     if not results:
         query_words = [w.lower() for w in body.query.split() if len(w) > 2]
-        sources = db.query(KnowledgeSource).all()
+        sources = list(db[KNOWLEDGE_SOURCES].find())
         scored_sources = []
         for s in sources:
-            text_lower = (s.title + " " + (s.source_text or "")).lower()
+            text_lower = (s.get("title", "") + " " + (s.get("source_text") or "")).lower()
             matches = sum(1 for w in query_words if w in text_lower)
             if matches > 0 or not query_words:
                 score = round(min(0.5 + (matches / max(len(query_words), 1)) * 0.45, 0.98), 2)
@@ -182,10 +175,10 @@ def query_knowledge(
         for s, score in scored_sources[: body.top_k]:
             results.append(
                 KnowledgeQueryResult(
-                    source_id=s.id,
-                    title=s.title,
-                    jurisdiction=s.jurisdiction,
-                    snippet=(s.source_text or "")[:500],
+                    source_id=s["_id"],
+                    title=s["title"],
+                    jurisdiction=s.get("jurisdiction", "India"),
+                    snippet=(s.get("source_text") or "")[:500],
                     score=score,
                 )
             )

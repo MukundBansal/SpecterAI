@@ -1,14 +1,19 @@
 """
 Workflows router — manage workflows, steps, and runs with full LLM execution.
+MongoDB-backed (replaces SQLAlchemy).
 """
 import logging
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.models.models import User, UsageEvent, Workflow, WorkflowRun, WorkflowStep, WorkflowStepType
+from app.models.models import (
+    USAGE_EVENTS, WORKFLOWS, WORKFLOW_RUNS, WORKFLOW_STEPS,
+    WorkflowStepType,
+    new_usage_event, new_workflow, new_workflow_run, new_workflow_step, to_schema,
+)
 from app.schemas.schemas import (
     WorkflowCreate,
     WorkflowDetail,
@@ -343,22 +348,20 @@ TEMPLATE_STEPS: dict[str, list[dict[str, Any]]] = {
 }
 
 
-def ensure_workflow_steps(workflow: Workflow, db: Session) -> list[WorkflowStep]:
+def ensure_workflow_steps(workflow: dict, db: Database) -> list[dict]:
     """Ensure a workflow has its concrete pipeline steps populated."""
-    steps = (
-        db.query(WorkflowStep)
-        .filter(WorkflowStep.workflow_id == workflow.id)
-        .order_by(WorkflowStep.order_index.asc())
-        .all()
+    wf_id = workflow.get("id") or workflow.get("_id")
+    raw_steps = list(
+        db[WORKFLOW_STEPS]
+        .find({"workflow_id": wf_id})
+        .sort("order_index", 1)
     )
-    if steps:
-        return steps
+    if raw_steps:
+        return [to_schema(s) for s in raw_steps]
 
-    # Find matching template or fallback
-    template_name = workflow.name
+    template_name = workflow.get("name")
     template_def = TEMPLATE_STEPS.get(template_name)
     if not template_def:
-        # Check case-insensitive match
         for key, val in TEMPLATE_STEPS.items():
             if key.lower() == (template_name or "").lower():
                 template_def = val
@@ -369,19 +372,17 @@ def ensure_workflow_steps(workflow: Workflow, db: Session) -> list[WorkflowStep]
 
     created_steps = []
     for s in template_def:
-        step = WorkflowStep(
-            workflow_id=workflow.id,
-            type=s["type"],
+        step_type = s["type"]
+        step = new_workflow_step(
+            workflow_id=wf_id,
+            type=step_type.value if hasattr(step_type, "value") else str(step_type),
             order_index=s["order_index"],
             config=s["config"],
             collects_label=s["collects_label"],
         )
-        db.add(step)
-        created_steps.append(step)
+        db[WORKFLOW_STEPS].insert_one(step)
+        created_steps.append(to_schema(step))
 
-    db.commit()
-    for step in created_steps:
-        db.refresh(step)
     return created_steps
 
 
@@ -389,163 +390,153 @@ def ensure_workflow_steps(workflow: Workflow, db: Session) -> list[WorkflowStep]
 
 @router.get("/", response_model=list[WorkflowOut])
 def list_workflows(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """List all workflows owned by the current user."""
-    workflows = (
-        db.query(Workflow)
-        .filter(Workflow.owner_id == current_user.id)
-        .order_by(Workflow.created_at.desc())
-        .all()
+    workflows = list(
+        db[WORKFLOWS].find({"owner_id": current_user["id"]}).sort("created_at", -1)
     )
-    # Ensure all have steps populated
+    result = []
     for w in workflows:
-        ensure_workflow_steps(w, db)
-    return [WorkflowOut.model_validate(w) for w in workflows]
+        ws = to_schema(w)
+        ensure_workflow_steps(ws, db)
+        result.append(WorkflowOut(**ws))
+    return result
 
 
 @router.post("/", response_model=WorkflowOut, status_code=201)
 def create_workflow(
     body: WorkflowCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Create a new workflow and automatically seed its pipeline steps."""
-    workflow = Workflow(
+    wf = new_workflow(
         name=body.name,
+        owner_id=current_user["id"],
         category=body.category,
         description=body.description,
-        owner_id=current_user.id,
     )
-    db.add(workflow)
-    db.commit()
-    db.refresh(workflow)
-
-    # Seed steps from matching template
-    ensure_workflow_steps(workflow, db)
-
-    return WorkflowOut.model_validate(workflow)
+    db[WORKFLOWS].insert_one(wf)
+    ws = to_schema(wf)
+    ensure_workflow_steps(ws, db)
+    return WorkflowOut(**ws)
 
 
 @router.get("/runs", response_model=list[WorkflowRunOut])
 def list_runs(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """List all workflow runs for the current user."""
-    runs = (
-        db.query(WorkflowRun)
-        .filter(WorkflowRun.user_id == current_user.id)
-        .order_by(WorkflowRun.created_at.desc())
-        .all()
+    runs = list(
+        db[WORKFLOW_RUNS].find({"user_id": current_user["id"]}).sort("created_at", -1)
     )
-    return [WorkflowRunOut.model_validate(r) for r in runs]
+    return [WorkflowRunOut(**to_schema(r)) for r in runs]
 
 
 @router.get("/runs/{run_id}", response_model=WorkflowRunOut)
 def get_run(
     run_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Get a specific workflow run."""
-    run = db.query(WorkflowRun).filter(
-        WorkflowRun.id == run_id,
-        WorkflowRun.user_id == current_user.id,
-    ).first()
+    run = db[WORKFLOW_RUNS].find_one({
+        "_id": run_id,
+        "user_id": current_user["id"],
+    })
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
-    return WorkflowRunOut.model_validate(run)
+    return WorkflowRunOut(**to_schema(run))
 
 
 @router.get("/{workflow_id}", response_model=WorkflowDetail)
 def get_workflow(
     workflow_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Get a workflow with all its steps."""
-    workflow = db.query(Workflow).filter(
-        Workflow.id == workflow_id,
-        Workflow.owner_id == current_user.id,
-    ).first()
-    if not workflow:
+    wf = db[WORKFLOWS].find_one({
+        "_id": workflow_id,
+        "owner_id": current_user["id"],
+    })
+    if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
 
-    steps = ensure_workflow_steps(workflow, db)
+    ws = to_schema(wf)
+    steps = ensure_workflow_steps(ws, db)
 
     return WorkflowDetail(
-        workflow=WorkflowOut.model_validate(workflow),
-        steps=[WorkflowStepOut.model_validate(s) for s in steps],
+        workflow=WorkflowOut(**ws),
+        steps=[WorkflowStepOut(**s) for s in steps],
     )
 
 
 @router.delete("/{workflow_id}", status_code=204)
 def delete_workflow(
     workflow_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Delete a workflow, its steps, and runs."""
-    workflow = db.query(Workflow).filter(
-        Workflow.id == workflow_id,
-        Workflow.owner_id == current_user.id,
-    ).first()
-    if not workflow:
+    wf = db[WORKFLOWS].find_one({
+        "_id": workflow_id,
+        "owner_id": current_user["id"],
+    })
+    if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
 
-    db.query(WorkflowRun).filter(WorkflowRun.workflow_id == workflow_id).delete()
-    db.query(WorkflowStep).filter(WorkflowStep.workflow_id == workflow_id).delete()
-    db.delete(workflow)
-    db.commit()
+    db[WORKFLOW_RUNS].delete_many({"workflow_id": workflow_id})
+    db[WORKFLOW_STEPS].delete_many({"workflow_id": workflow_id})
+    db[WORKFLOWS].delete_one({"_id": workflow_id})
 
 
 @router.post("/{workflow_id}/steps", response_model=WorkflowStepOut, status_code=201)
 def add_step(
     workflow_id: str,
     body: WorkflowStepCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Add a step to a workflow."""
-    workflow = db.query(Workflow).filter(
-        Workflow.id == workflow_id,
-        Workflow.owner_id == current_user.id,
-    ).first()
-    if not workflow:
+    wf = db[WORKFLOWS].find_one({
+        "_id": workflow_id,
+        "owner_id": current_user["id"],
+    })
+    if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
 
-    step = WorkflowStep(
+    step_type = body.type
+    step = new_workflow_step(
         workflow_id=workflow_id,
-        type=body.type,
+        type=step_type.value if hasattr(step_type, "value") else str(step_type),
         order_index=body.order_index,
         config=body.config,
         collects_label=body.collects_label,
         parent_step_id=body.parent_step_id,
     )
-    db.add(step)
-    db.commit()
-    db.refresh(step)
-    return WorkflowStepOut.model_validate(step)
+    db[WORKFLOW_STEPS].insert_one(step)
+    return WorkflowStepOut(**to_schema(step))
 
 
 @router.delete("/{workflow_id}/steps/{step_id}", status_code=204)
 def delete_step(
     workflow_id: str,
     step_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Delete a workflow step."""
-    step = db.query(WorkflowStep).filter(
-        WorkflowStep.id == step_id,
-        WorkflowStep.workflow_id == workflow_id,
-    ).first()
+    step = db[WORKFLOW_STEPS].find_one({
+        "_id": step_id,
+        "workflow_id": workflow_id,
+    })
     if not step:
         raise HTTPException(status_code=404, detail="Step not found")
-    db.delete(step)
-    db.commit()
+    db[WORKFLOW_STEPS].delete_one({"_id": step_id})
 
 
 # ---------- Workflow Runs Execution ----------
@@ -553,55 +544,53 @@ def delete_step(
 @router.post("/runs", response_model=WorkflowRunOut, status_code=201)
 def start_run(
     body: WorkflowRunCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """
     Start and execute a workflow run using AI agents and steps.
-    Accepts optional custom inputs (e.g. chosen focus, custom matter text).
     """
-    workflow = db.query(Workflow).filter(Workflow.id == body.workflow_id).first()
-    if not workflow:
+    wf = db[WORKFLOWS].find_one({"_id": body.workflow_id})
+    if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
 
-    steps = ensure_workflow_steps(workflow, db)
+    ws = to_schema(wf)
+    steps = ensure_workflow_steps(ws, db)
     user_inputs = body.inputs or {}
 
     first_step = steps[0] if steps else None
+    first_step_id = (first_step.get("id") or first_step.get("_id")) if first_step else None
 
-    # Create run record
-    run = WorkflowRun(
+    run = new_workflow_run(
         workflow_id=body.workflow_id,
-        user_id=current_user.id,
-        current_step_id=first_step.id if first_step else None,
+        user_id=current_user["id"],
+        current_step_id=first_step_id,
         status="in_progress",
         collected_values={},
     )
-    db.add(run)
-    db.flush()
+    db[WORKFLOW_RUNS].insert_one(run)
 
-    # Execute steps sequentially
     step_results = []
     accumulated_context: dict[str, Any] = dict(user_inputs)
     final_output = ""
 
     for step in steps:
-        step_config = step.config or {}
-        step_type = step.type.value if hasattr(step.type, "value") else str(step.type)
+        step_config = step.get("config") or {}
+        step_type = step.get("type", "")
+        step_id = step.get("id") or step.get("_id")
 
         if step_type == "selection":
-            # Extract chosen value or default
             chosen = (
                 user_inputs.get("focus")
                 or user_inputs.get("selection")
-                or user_inputs.get(step.collects_label or "")
+                or user_inputs.get(step.get("collects_label") or "")
                 or step_config.get("default")
             )
             accumulated_context["focus"] = chosen
-            accumulated_context[step.collects_label or "selection"] = chosen
+            accumulated_context[step.get("collects_label") or "selection"] = chosen
             step_results.append({
-                "step_id": step.id,
-                "label": step.collects_label or "Selection",
+                "step_id": step_id,
+                "label": step.get("collects_label") or "Selection",
                 "title": step_config.get("title", "Selection"),
                 "status": "completed",
                 "output": f"Selected parameter: **{chosen}**",
@@ -651,8 +640,8 @@ def start_run(
             final_output = ai_resp
 
             step_results.append({
-                "step_id": step.id,
-                "label": step.collects_label or "AI Processing",
+                "step_id": step_id,
+                "label": step.get("collects_label") or "AI Processing",
                 "title": step_config.get("title", "AI Processing"),
                 "status": "completed",
                 "output": ai_resp,
@@ -660,52 +649,57 @@ def start_run(
 
         elif step_type == "response":
             step_results.append({
-                "step_id": step.id,
-                "label": step.collects_label or "Final Report",
+                "step_id": step_id,
+                "label": step.get("collects_label") or "Final Report",
                 "title": step_config.get("title", "Final Report"),
                 "status": "completed",
                 "output": final_output,
             })
 
     # Complete the run
-    run.status = "completed"
-    run.current_step_id = steps[-1].id if steps else None
-    run.collected_values = {
+    collected_values = {
         "inputs": user_inputs,
         "steps": step_results,
         "final_output": final_output,
-        "workflow_name": workflow.name,
+        "workflow_name": ws["name"],
     }
+    last_step = steps[-1] if steps else None
+    last_step_id = (last_step.get("id") or last_step.get("_id")) if last_step else None
+
+    db[WORKFLOW_RUNS].update_one(
+        {"_id": run["_id"]},
+        {"$set": {
+            "status": "completed",
+            "current_step_id": last_step_id,
+            "collected_values": collected_values,
+        }},
+    )
 
     # Record usage event
-    event = UsageEvent(
-        workspace_id=current_user.workspace_id,
-        user_id=current_user.id,
+    event = new_usage_event(
+        workspace_id=current_user["workspace_id"],
+        user_id=current_user["id"],
         event_type="workflow_run",
         related_entity_type="workflow",
         related_entity_id=body.workflow_id,
     )
-    db.add(event)
+    db[USAGE_EVENTS].insert_one(event)
 
-    db.commit()
-    db.refresh(run)
-    return WorkflowRunOut.model_validate(run)
+    # Fetch updated run
+    updated_run = db[WORKFLOW_RUNS].find_one({"_id": run["_id"]})
+    return WorkflowRunOut(**to_schema(updated_run))
 
 
 @router.get("/{workflow_id}/runs", response_model=list[WorkflowRunOut])
 def list_workflow_runs(
     workflow_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """List all runs for a specific workflow."""
-    runs = (
-        db.query(WorkflowRun)
-        .filter(
-            WorkflowRun.workflow_id == workflow_id,
-            WorkflowRun.user_id == current_user.id,
-        )
-        .order_by(WorkflowRun.created_at.desc())
-        .all()
+    runs = list(
+        db[WORKFLOW_RUNS]
+        .find({"workflow_id": workflow_id, "user_id": current_user["id"]})
+        .sort("created_at", -1)
     )
-    return [WorkflowRunOut.model_validate(r) for r in runs]
+    return [WorkflowRunOut(**to_schema(r)) for r in runs]

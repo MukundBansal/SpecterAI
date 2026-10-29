@@ -1,0 +1,358 @@
+"""
+Seed comprehensive Indian Statutory Corpus and Custom Workspace Sources into MongoDB.
+Replaces the SQLite-based seed_comprehensive_corpus.py.
+"""
+import sys
+import os
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+# Allow running from anywhere
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from pymongo import MongoClient
+
+MONGODB_URL = os.environ.get("MONGODB_URL", "mongodb://localhost:27017")
+MONGODB_DB = os.environ.get("MONGODB_DB", "specterai")
+
+CORPUS_RECORDS = [
+    # --- Criminal Law & Procedure ---
+    {
+        "category": "Criminal Law",
+        "prompt": "What are the essential ingredients of Section 420 IPC Cheating and dishonestly inducing delivery of property?",
+        "response": (
+            "Section 420 of the Indian Penal Code (IPC) penalizes Cheating and dishonestly inducing delivery of property. "
+            "Under the Bharatiya Nyaya Sanhita (BNS) 2023, the corresponding provision is Section 318(4).\n\n"
+            "Essential Ingredients:\n"
+            "1. Deception: The accused must have deceived the complainant by making a false representation.\n"
+            "2. Dishonest Inducement: The complainant was fraudulently or dishonestly induced to deliver property or make/alter a valuable security.\n"
+            "3. Mens Rea from Inception: As held by the Supreme Court in Hridaya Ranjan Prasad Verma v. State of Bihar (2000), "
+            "mere breach of contract does not amount to cheating unless dishonest intention is established at the very inception of the transaction.\n\n"
+            "Punishment: Imprisonment of either description for a term which may extend to seven years, and fine. It is a cognizable and non-bailable offense."
+        )
+    },
+    {
+        "category": "Criminal Law",
+        "prompt": "What is the procedure and grounds for Anticipatory bail under Section 438 CrPC?",
+        "response": (
+            "Anticipatory bail under Section 438 of the Code of Criminal Procedure, 1973 (CrPC) — now Section 482 of the Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS) — "
+            "is a pre-arrest direction granted by the High Court or Sessions Court when a person reasonably apprehends arrest in a non-bailable offense.\n\n"
+            "Key Legal Grounds Considered by Courts:\n"
+            "1. Nature and gravity of the accusation and specific role of the applicant.\n"
+            "2. Antecedents of the applicant (including previous convictions or criminal record).\n"
+            "3. Likelihood of the applicant fleeing from justice or tampering with witnesses/evidence.\n"
+            "4. Whether the accusation is motivated by malice or intent to humiliate or harass.\n\n"
+            "Landmark Precedent: In Sushila Aggarwal v. State (NCT of Delhi) (2020), a 5-judge Constitution Bench held that protection under Section 438 CrPC "
+            "does not automatically expire upon the filing of a charge sheet and can continue till the conclusion of trial unless special circumstances warrant cancellation."
+        )
+    },
+    {
+        "category": "Criminal Law",
+        "prompt": "What are the remedies against a false complaint under Section 503 IPC Criminal Intimidation?",
+        "response": (
+            "Section 503 IPC defines Criminal Intimidation (punishable under Section 506 IPC; corresponding to Section 351 of Bharatiya Nyaya Sanhita, 2023).\n\n"
+            "Essential Requirements:\n"
+            "To constitute an offense under Section 503, the threat must be to cause injury to person, reputation, or property with intent to cause alarm or compel an act.\n\n"
+            "Defense & Procedural Remedies:\n"
+            "1. Section 482 CrPC Quash Petition (Section 528 BNSS): If allegations are baseless, motivated, or disclose no prima facie offense, invoke the inherent powers of the High Court to quash the FIR (State of Haryana v. Bhajan Lal, 1992).\n"
+            "2. Evidence Preservation: Preserve all digital and documentary records (call logs, WhatsApp messages, emails) with Section 65B Indian Evidence Act certificates.\n"
+            "3. Counter-Prosecution: File a complaint under Section 182 (false information to public servant) or Section 211 IPC (false charge of offense with intent to injure) against the complainant.\n"
+            "4. Civil Remedy: Sue for malicious prosecution and civil damages for injury to reputation."
+        )
+    },
+    {
+        "category": "Criminal Law",
+        "prompt": "What are the guidelines for quashing an FIR under Section 482 CrPC / Section 528 BNSS?",
+        "response": (
+            "Section 482 of the Code of Criminal Procedure (CrPC) — Section 528 of BNSS 2023 — preserves the High Court's inherent power to make orders necessary "
+            "to prevent abuse of the process of any court or to secure the ends of justice.\n\n"
+            "Bhajan Lal Principles (State of Haryana v. Bhajan Lal, 1992 Supp (1) SCC 335):\n"
+            "1. Where allegations in the FIR, even if taken at face value, do not prima facie constitute any offense.\n"
+            "2. Where uncontroverted allegations do not disclose the commission of any cognizable offense.\n"
+            "3. Where criminal proceeding is manifestly attended with mala fides or maliciously instituted with an ulterior motive.\n"
+            "4. Where civil dispute is deliberately converted into a criminal prosecution to exert undue pressure."
+        )
+    },
+    # --- Constitutional Law ---
+    {
+        "category": "Constitutional Law",
+        "prompt": "What is the scope of Article 14 right to equality and arbitrariness test under Indian Constitution?",
+        "response": (
+            "Article 14 of the Constitution of India provides that the State shall not deny to any person equality before the law or the equal protection of the laws within the territory of India.\n\n"
+            "Two Facets of Article 14:\n"
+            "1. Reasonable Classification Test (State of West Bengal v. Anwar Ali Sarkar, 1952): Classification must be founded on an intelligible differentia and have a rational nexus to the statutory objective.\n"
+            "2. Non-Arbitrariness Doctrine (E.P. Royappa v. State of Tamil Nadu, 1974; Ajay Hasia v. Khalid Mujib, 1981): Equality is antithetical to arbitrariness. State action that is arbitrary, unreasonable, disproportionate, or mala fide per se violates Article 14.\n\n"
+            "Application in Corporate & Startup Law: State procurement, government contracts, licensing tenders, and regulatory enforcement must be fair, non-discriminatory, and transparent. Any arbitrary cancellation of tender or allotment can be challenged under Article 226 or Article 32."
+        )
+    },
+    {
+        "category": "Constitutional Law",
+        "prompt": "What is the difference between writ jurisdiction under Article 32 and Article 226 of the Constitution?",
+        "response": (
+            "Articles 32 and 226 empower the Supreme Court and High Courts respectively to issue prerogative writs (Habeas Corpus, Mandamus, Prohibition, Quo Warranto, Certiorari).\n\n"
+            "Key Distinctions:\n"
+            "1. Scope: Article 32 can only be invoked for enforcement of Fundamental Rights (Part III). Article 226 can be invoked for Fundamental Rights and 'for any other purpose' (any legal or statutory right).\n"
+            "2. Nature of Remedy: Article 32 is itself a Fundamental Right (guaranteed remedy). Article 226 is a discretionary constitutional remedy.\n"
+            "3. Territorial Jurisdiction: Supreme Court's writ runs pan-India. High Court's writ runs within its territorial jurisdiction or where cause of action arises wholly or in part."
+        )
+    },
+    # --- Contract Law ---
+    {
+        "category": "Contract Law",
+        "prompt": "How are breach of contract damages under Section 73 of the Indian Contract Act calculated?",
+        "response": (
+            "Section 73 of the Indian Contract Act, 1872 governs compensation for loss or damage caused by breach of contract.\n\n"
+            "Core Legal Principles:\n"
+            "1. Direct & Natural Loss: Damages must naturally arise in the usual course of things from such breach, or be such as the parties contemplated when entering into the contract.\n"
+            "2. Exclusion of Remote Loss: Compensation is not granted for any remote or indirect damage.\n"
+            "3. Duty to Mitigate: The Explanation to Section 73 mandates that the injured party has an affirmative legal duty to take reasonable steps to mitigate the loss.\n"
+            "4. Burden of Proof: The plaintiff must prove actual loss suffered; speculative damages are rejected by Indian courts (Maula Bux v. Union of India, 1969)."
+        )
+    },
+    {
+        "category": "Contract Law",
+        "prompt": "What is the distinction between liquidated damages under Section 74 and penalty in Indian Contract Law?",
+        "response": (
+            "Section 74 of the Indian Contract Act, 1872 addresses compensation for breach of contract where penalty or liquidated damages are stipulated.\n\n"
+            "Key Rules from Landmark Supreme Court Jurisprudence (Fateh Chand v. Balkishan Dass, 1963; Kailash Nath Associates v. DDA, 2015):\n"
+            "1. Pre-estimate of Damage: Unlike English law, Indian law does not distinguish between liquidated damages and penalty; the court awards only 'reasonable compensation' not exceeding the amount stipulated.\n"
+            "2. Requirement of Proof: Where loss is capable of assessment, actual loss must be proved. Only where loss cannot be calculated with precision can the stipulated sum be accepted as genuine pre-estimated damages.\n"
+            "3. Forfeiture of Earnest Money: Permissible only if earnest money is reasonable and genuine security for performance."
+        )
+    },
+    {
+        "category": "Contract Law",
+        "prompt": "Are non-compete clauses enforceable in Indian employment contracts under Section 27?",
+        "response": (
+            "Section 27 of the Indian Contract Act, 1872 renders void any agreement by which anyone is restrained from exercising a lawful profession, trade, or business.\n\n"
+            "Judicial Principles in India:\n"
+            "1. During Term of Employment: Non-compete and exclusivity restrictions during the active employment term are valid and enforceable (Niranjan Shankar Golikari v. Century Spg. & Mfg. Co. Ltd., 1967).\n"
+            "2. Post-Termination Non-Compete: Strictly VOID. In Percept D'Mark (India) (P) Ltd. v. Zaheer Khan (2006), the Supreme Court confirmed that post-employment negative covenants violate Section 27, regardless of reasonableness in time or geography.\n"
+            "3. Permissible Post-Term Protections: Employers can legally enforce confidentiality, intellectual property assignment, and non-solicitation of clients/employees."
+        )
+    },
+    # --- Corporate Law ---
+    {
+        "category": "Corporate Law",
+        "prompt": "What are the statutory duties of directors under Companies Act Section 166?",
+        "response": (
+            "Section 166 of the Companies Act, 2013 statutorily codifies the fiduciary duties of every director in an Indian company:\n\n"
+            "Statutory Duties:\n"
+            "1. Act in Accordance with Articles: Must act in accordance with the company's Articles of Association (AoA).\n"
+            "2. Good Faith & Best Interests: Act in good faith to promote the objects of the company for the benefit of its members as a whole, employees, shareholders, community, and environment.\n"
+            "3. Due & Reasonable Care: Exercise duties with due and reasonable care, skill, diligence, and independent judgment.\n"
+            "4. Avoid Conflict of Interest: Shall not involve in situations with a direct or indirect conflict of interest with the company.\n"
+            "5. No Undue Gain: Shall not achieve or attempt to achieve any undue gain or advantage for self, relatives, or associates.\n"
+            "6. No Assignment of Office: An office of director cannot be assigned.\n\n"
+            "Consequences of Breach: Fine ranging from Rs. 1,00,000 to Rs. 5,00,000, and liability to refund any undue gain made to the company."
+        )
+    },
+    {
+        "category": "Corporate Law",
+        "prompt": "What is the procedure for Related Party Transactions under Section 188 of the Companies Act 2013?",
+        "response": (
+            "Section 188 of the Companies Act, 2013 regulates Related Party Transactions (RPTs) such as sale/purchase of goods, property leasing, availing services, or underwriting securities.\n\n"
+            "Key Legal Safeguards:\n"
+            "1. Prior Audit Committee Approval: Mandatory for all transactions with related parties under Section 177.\n"
+            "2. Board Approval: Required for contracts entered into with related parties outside the ordinary course of business or not on an arm's length basis.\n"
+            "3. Shareholder Approval: If transaction values exceed prescribed thresholds (e.g. 10% of turnover/net worth), prior approval via ordinary resolution is mandatory.\n"
+            "4. Arm's Length Exception: Contracts entered into in the ordinary course of business and on an arm's length basis do not require Board or shareholder resolution."
+        )
+    },
+    # --- Banking & NI Act ---
+    {
+        "category": "Banking & RBI",
+        "prompt": "What is the procedure and limitation period for Dishonour of cheque Section 138 Negotiable Instruments Act?",
+        "response": (
+            "Section 138 of the Negotiable Instruments Act, 1881 criminalizes the dishonour of cheques for insufficiency of funds or exceeding arrangements.\n\n"
+            "Statutory Timeline & Procedure:\n"
+            "1. Cheque Presentation: Cheque must be presented to the bank within its validity period (3 months).\n"
+            "2. Return Memo: Bank returns cheque unpaid with an official dishonour memo.\n"
+            "3. Statutory Legal Demand Notice: The payee must issue a written demand notice within 30 days of receiving the memo, demanding payment within 15 days.\n"
+            "4. Cause of Action: If drawer fails to pay within 15 days of notice receipt, the cause of action arises on the 16th day.\n"
+            "5. Filing Criminal Complaint: Must be filed before the Judicial Magistrate / Metropolitan Magistrate within 30 days from the date of cause of action (Section 142).\n\n"
+            "Vicarious Liability of Directors (Section 141): In corporate dishonour, directors actively in charge of and responsible for the company's business at the time of offense are personally liable (SMS Pharmaceuticals, 2005)."
+        )
+    },
+    # --- Data Privacy ---
+    {
+        "category": "Data Privacy & IT",
+        "prompt": "What are the primary compliance requirements under the Digital Personal Data Protection Act 2023 (DPDP Act)?",
+        "response": (
+            "The Digital Personal Data Protection Act, 2023 (DPDP Act) establishes India's comprehensive statutory framework for processing digital personal data.\n\n"
+            "Key Compliance Mandates for Startups & Enterprises (Data Fiduciaries):\n"
+            "1. Notice & Consent: Notice must be transparent and specify exact data collected and purpose. Consent must be free, specific, informed, unconditional, and unambiguous.\n"
+            "2. Purpose Limitation: Data must only be used for the specified purpose and erased once the purpose is served.\n"
+            "3. Reasonable Security Safeguards: Obligation to protect personal data from breaches using appropriate technical measures.\n"
+            "4. Breach Notification: Mandatory notification of data breaches to the Data Protection Board of India (DPBI) and affected individuals.\n"
+            "5. Children's Data: No tracking, behavioral monitoring, or targeted advertising directed at children.\n"
+            "6. Penalties: Failure to take reasonable security safeguards to prevent data breach carries statutory penalties up to Rs. 250 crore."
+        )
+    },
+    # --- IBC ---
+    {
+        "category": "Insolvency & IBC",
+        "prompt": "What is the effect of Section 14 Moratorium under the Insolvency and Bankruptcy Code (IBC 2016)?",
+        "response": (
+            "Upon admission of a Corporate Insolvency Resolution Process (CIRP) under Section 7, 9, or 10 of the IBC, the NCLT imposes a statutory Moratorium under Section 14.\n\n"
+            "Legal Effects of Moratorium:\n"
+            "1. Prohibition of Suits: Institution of suits or continuation of pending proceedings against the corporate debtor in any court, tribunal, or arbitration is prohibited.\n"
+            "2. Transfer & Encumbrance Bar: The corporate debtor cannot alienate, encumber, or dispose of its assets.\n"
+            "3. Security Enforcement Stayed: Secured creditors cannot take recovery action under SARFAESI or foreclose mortgages.\n"
+            "4. Essential Goods: Supply of essential goods and services to the corporate debtor cannot be terminated or suspended.\n"
+            "Duration: Moratorium continues until completion of CIRP or liquidation order."
+        )
+    },
+    # --- Arbitration ---
+    {
+        "category": "Arbitration",
+        "prompt": "What is the scope of Section 8 and Section 9 of the Arbitration and Conciliation Act 1996?",
+        "response": (
+            "The Arbitration and Conciliation Act, 1996 provides strong statutory mechanisms to preserve party autonomy and commercial efficiency:\n\n"
+            "1. Section 8 (Mandatory Reference): A judicial authority before which an action is brought in a matter subject to an arbitration agreement shall refer parties to arbitration, unless it finds prima facie that no valid arbitration agreement exists.\n"
+            "2. Section 9 (Interim Measures by Court): Parties can seek urgent interim protection (e.g. freezing of bank accounts, preservation of goods, appointment of receiver, injunctions) before, during, or after arbitral proceedings.\n"
+            "3. Strict Timeline: Post-2015 amendment, arbitral proceedings must be commenced within 90 days if interim order is obtained under Section 9."
+        )
+    },
+    # --- Securities ---
+    {
+        "category": "Securities Law",
+        "prompt": "What constitutes Unpublished Price Sensitive Information (UPSI) under SEBI PIT Regulations?",
+        "response": (
+            "Under Regulation 2(1)(n) of the SEBI (Prohibition of Insider Trading) Regulations, 2015, Unpublished Price Sensitive Information (UPSI) "
+            "means any information relating to a company or its securities, directly or indirectly, that is not generally available and which upon becoming available "
+            "is likely to materially affect the price of the securities.\n\n"
+            "Deemed Price Sensitive Matters:\n"
+            "Financial results (quarterly and annual), dividends (interim and final), change in capital structure (rights issue, buyback, bonus), "
+            "mergers, de-mergers, acquisitions, delistings, expansions, changes in Key Managerial Personnel (KMP).\n\n"
+            "Mandatory Safeguards: Structured Digital Database (SDD) maintenance, Trading Window closure, and Chinese Walls."
+        )
+    },
+]
+
+CUSTOM_SOURCES = [
+    {
+        "title": "Companies Act, 2013 — Corporate Governance & Director Liability",
+        "jurisdiction": "India",
+        "source_text": (
+            "COMPANIES ACT, 2013 (ACT NO. 18 OF 2013)\n\n"
+            "Section 166 (Duties of Directors): A director must act in good faith, in accordance with the company's Articles, to promote the objects of the company for the benefit of all stakeholders, "
+            "exercise due care and diligence, avoid conflicts of interest, and never accept undue personal advantages.\n\n"
+            "Section 177 & 188 (Related Party Transactions): Transactions with directors, promoters, or related entities require prior Audit Committee approval and Board resolution unless carried out on an arm's length basis.\n\n"
+            "Section 447 (Punishment for Fraud): Stringent criminal punishment for corporate fraud: imprisonment from six months up to ten years, and fine up to three times the amount involved."
+        )
+    },
+    {
+        "title": "Indian Contract Act, 1872 — Breach, Damages & Commercial Covenants",
+        "jurisdiction": "India",
+        "source_text": (
+            "INDIAN CONTRACT ACT, 1872 (ACT NO. 9 OF 1872)\n\n"
+            "Section 10 (Essential Elements of Valid Contract): All agreements are contracts if made by free consent of parties competent to contract, for lawful consideration, and with a lawful object.\n\n"
+            "Section 27 (Agreement in Restraint of Trade): Every agreement by which anyone is restrained from exercising a lawful profession, trade, or business is void to that extent. "
+            "Post-termination non-compete clauses are unenforceable in India (Percept D'Mark v. Zaheer Khan, 2006).\n\n"
+            "Section 73 (Compensation for Loss or Damage Caused by Breach): The non-breaching party is entitled to receive compensation for direct, natural loss arising from the breach. "
+            "Consequential and remote damages are excluded unless specifically within the contemplation of both parties.\n\n"
+            "Section 74 (Liquidated Damages vs Penalty): Courts award reasonable compensation not exceeding the amount stipulated as liquidated damages in the contract."
+        )
+    },
+    {
+        "title": "Bharatiya Nyaya Sanhita, 2023 & IPC — Corporate & Economic Offenses",
+        "jurisdiction": "India",
+        "source_text": (
+            "BHARATIYA NYAYA SANHITA (BNS) 2023 & INDIAN PENAL CODE (IPC)\n\n"
+            "1. Cheating & Dishonest Inducement: Legacy: Section 420 IPC. Modern: Section 318(4) BNS. Requirement: Fraudulent or dishonest intent must be established at the inception of the contract.\n\n"
+            "2. Criminal Breach of Trust: Legacy: Section 405 & 406 IPC. Modern: Section 316 BNS. Requirement: Entrustment of property followed by dishonest misappropriation or conversion to own use.\n\n"
+            "3. Criminal Intimidation: Legacy: Section 503 & 506 IPC. Modern: Section 351 BNS. Requirement: Threat to cause harm to person, property, or reputation with intent to cause alarm."
+        )
+    },
+    {
+        "title": "Digital Personal Data Protection Act, 2023 (DPDP Act) — Startup Compliance Guide",
+        "jurisdiction": "India",
+        "source_text": (
+            "DIGITAL PERSONAL DATA PROTECTION ACT, 2023 (ACT NO. 22 OF 2023)\n\n"
+            "1. Applicability: Applies to digital personal data collected within India, or processed abroad for offering goods or services to data principals in India.\n\n"
+            "2. Notice & Consent: Notice must accompany every consent request in plain, comprehensible language.\n\n"
+            "3. Data Principal Rights: Right to access information about personal data, right to correction and erasure, right to grievance redressal, and right to nominate.\n\n"
+            "4. Penalty Provisions: Failure to take reasonable security safeguards to prevent data breach: Penalty up to Rs. 250 crore. Failure to notify board or affected individuals: Penalty up to Rs. 200 crore."
+        )
+    },
+    {
+        "title": "Arbitration & Conciliation Act, 1996 — Commercial Dispute Resolution",
+        "jurisdiction": "India",
+        "source_text": (
+            "ARBITRATION AND CONCILIATION ACT, 1996 (ACT NO. 26 OF 1996)\n\n"
+            "Section 7 (Arbitration Agreement): Must be in writing; can be in the form of an arbitration clause in a commercial contract or in a separate agreement.\n\n"
+            "Section 8 (Power to Refer Parties to Arbitration): A court is mandated to refer parties to arbitration if a valid arbitration agreement exists.\n\n"
+            "Section 9 (Interim Measures by Court): Provides urgent protective relief prior to tribunal constitution.\n\n"
+            "Section 34 (Recourse against Arbitral Award): Setting aside permissible only on narrow grounds: incapacity of parties, patent illegality, or violation of fundamental policy of Indian law."
+        )
+    },
+    {
+        "title": "Negotiable Instruments Act, 1881 — Section 138 Cheque Bounce & Legal Procedure",
+        "jurisdiction": "India",
+        "source_text": (
+            "NEGOTIABLE INSTRUMENTS ACT, 1881 (ACT NO. 26 OF 1881)\n\n"
+            "Requirements for Prosecution:\n"
+            "1. Cheque issued towards discharge of a legally enforceable debt or liability.\n"
+            "2. Presented to bank within validity period (3 months).\n"
+            "3. Returned unpaid due to insufficient funds or exceeding arrangements.\n"
+            "4. Demand notice dispatched in writing within 30 days of receiving return memo.\n"
+            "5. Drawer fails to pay within 15 days of notice receipt.\n\n"
+            "Section 141 (Corporate Criminal Liability): When the drawer is a company, every person in charge of and responsible to the company for the conduct of its business is deemed guilty of the offense."
+        )
+    }
+]
+
+
+def seed():
+    print(f"Connecting to MongoDB: {MONGODB_URL} / db={MONGODB_DB}")
+    client = MongoClient(MONGODB_URL)
+    db = client[MONGODB_DB]
+
+    # 1. Seed Indian Law Corpus
+    db["indian_law_corpus"].delete_many({})
+    docs = []
+    for r in CORPUS_RECORDS:
+        docs.append({
+            "_id": str(uuid.uuid4()),
+            "category": r.get("category", "General Indian Law"),
+            "prompt": r["prompt"],
+            "response": r["response"],
+        })
+    db["indian_law_corpus"].insert_many(docs)
+    print(f"Inserted {len(docs)} records into indian_law_corpus")
+
+    # 2. Create text index for FTS
+    try:
+        db["indian_law_corpus"].create_index(
+            [("prompt", "text"), ("response", "text"), ("category", "text")],
+            name="indian_law_text_idx",
+        )
+        print("Text index created on indian_law_corpus")
+    except Exception as e:
+        print(f"Text index may already exist: {e}")
+
+    # 3. Seed Knowledge Sources
+    db["knowledge_sources"].delete_many({})
+    ks_docs = []
+    for src in CUSTOM_SOURCES:
+        ks_docs.append({
+            "_id": str(uuid.uuid4()),
+            "title": src["title"],
+            "jurisdiction": src["jurisdiction"],
+            "source_text": src["source_text"],
+            "qdrant_point_id": None,
+            "created_at": datetime.utcnow(),
+        })
+    db["knowledge_sources"].insert_many(ks_docs)
+    print(f"Inserted {len(ks_docs)} knowledge sources")
+
+    client.close()
+    print("\nMongoDB corpus seeded successfully!")
+
+
+if __name__ == "__main__":
+    seed()
+

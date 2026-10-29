@@ -1,343 +1,278 @@
-import enum
-import json
+"""
+MongoDB document helpers — replaces SQLAlchemy ORM models.
+Keeps enums and collection-name constants; provides plain-dict constructors.
+"""
 import uuid
 from datetime import datetime
-
-from sqlalchemy import (
-    Boolean,
-    Column,
-    DateTime,
-    Enum,
-    ForeignKey,
-    Integer,
-    String,
-    Text,
-    TypeDecorator,
-)
-from sqlalchemy.orm import relationship
-
-from app.core.config import settings
-from app.core.database import Base
+from enum import Enum
 
 
-# ---------- Cross-DB type helpers ----------
-
-def gen_uuid():
+def gen_uuid() -> str:
     return str(uuid.uuid4())
-
-
-class JSONType(TypeDecorator):
-    """A JSON type that works on both PostgreSQL (JSONB) and SQLite (TEXT)."""
-    impl = Text
-    cache_ok = True
-
-    def process_bind_param(self, value, dialect):
-        if value is not None:
-            return json.dumps(value)
-        return value
-
-    def process_result_value(self, value, dialect):
-        if value is not None:
-            return json.loads(value)
-        return value
-
-
-# Use native JSONB on Postgres, fallback JSONType on SQLite
-if not settings.is_sqlite:
-    try:
-        from sqlalchemy.dialects.postgresql import JSONB
-        _JSON = JSONB
-    except ImportError:
-        _JSON = JSONType
-else:
-    _JSON = JSONType
 
 
 # ---------- Enums ----------
 
-class ProjectType(str, enum.Enum):
-    private = "private"
-    knowledge_base = "knowledge_base"
-    shared = "shared"
-
-
-class PlaybookScope(str, enum.Enum):
+class ProjectType(str, Enum):
     private = "private"
     shared = "shared"
-    global_ = "global"
 
 
-class Verdict(str, enum.Enum):
-    needs_review = "needs_review"
-    not_acceptable = "not_acceptable"
-    acceptable = "acceptable"
+class PlaybookScope(str, Enum):
+    private = "private"
+    workspace = "workspace"
 
 
-class ColumnType(str, enum.Enum):
-    free_response = "free_response"
-    date = "date"
-    classification = "classification"
-    verbatim = "verbatim"
+class MessageRole(str, Enum):
+    user = "user"
+    assistant = "assistant"
 
 
-class WorkflowStepType(str, enum.Enum):
-    file_upload = "file_upload"
+class WorkflowStepType(str, Enum):
     selection = "selection"
-    condition = "condition"
     prompt = "prompt"
     response = "response"
 
 
-class MessageRole(str, enum.Enum):
-    user = "user"
-    assistant = "assistant"
-    system = "system"
-
-
-# ---------- Core / auth ----------
-
-class User(Base):
-    __tablename__ = "users"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    workspace_id = Column(String, ForeignKey("workspaces.id"), nullable=False)
-    email = Column(String, unique=True, nullable=False, index=True)
-    hashed_password = Column(String, nullable=False)
-    name = Column(String, nullable=False)
-    role = Column(String, default="member")  # owner / admin / member
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    workspace = relationship("Workspace", back_populates="users")
-
-
-class Workspace(Base):
-    __tablename__ = "workspaces"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    name = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    users = relationship("User", back_populates="workspace")
-    projects = relationship("Project", back_populates="workspace")
-
-
-# ---------- Vault ----------
-
-class Project(Base):
-    __tablename__ = "projects"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    workspace_id = Column(String, ForeignKey("workspaces.id"), nullable=False)
-    name = Column(String, nullable=False)
-    type = Column(Enum(ProjectType), nullable=False, default=ProjectType.private)
-    file_count = Column(Integer, default=0)
-    storage_size_bytes = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    workspace = relationship("Workspace", back_populates="projects")
-    documents = relationship("Document", back_populates="project")
-
-
-class Document(Base):
-    __tablename__ = "documents"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    project_id = Column(String, ForeignKey("projects.id"), nullable=False)
-    filename = Column(String, nullable=False)
-    storage_path = Column(String, nullable=False)
-    extracted_text = Column(Text)
-    doc_type_tag = Column(String)  # auto-detected on ingestion, e.g. "License Agreement"
-    uploaded_at = Column(DateTime, default=datetime.utcnow)
-
-    project = relationship("Project", back_populates="documents")
-    versions = relationship("DocumentVersion", back_populates="document")
-
-
-class DocumentVersion(Base):
-    __tablename__ = "document_versions"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    document_id = Column(String, ForeignKey("documents.id"), nullable=False)
-    content = Column(Text, nullable=False)
-    produced_by = Column(String)  # e.g. "ai_edit", "manual_edit", message id
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    document = relationship("Document", back_populates="versions")
-
-
-# ---------- Contract Intelligence ----------
-
-class Playbook(Base):
-    __tablename__ = "playbooks"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    workspace_id = Column(String, ForeignKey("workspaces.id"), nullable=False)
-    owner_id = Column(String, ForeignKey("users.id"), nullable=False)
-    name = Column(String, nullable=False)
-    scope = Column(Enum(PlaybookScope), default=PlaybookScope.private)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    rules = relationship("PlaybookRule", back_populates="playbook")
-
-
-class PlaybookRule(Base):
-    __tablename__ = "playbook_rules"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    playbook_id = Column(String, ForeignKey("playbooks.id"), nullable=False)
-    rule_text = Column(Text, nullable=False)
-    verdict_logic_prompt = Column(Text, nullable=False)
-    order_index = Column(Integer, default=0)
-
-    playbook = relationship("Playbook", back_populates="rules")
-
-
-class PlaybookRun(Base):
-    __tablename__ = "playbook_runs"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    playbook_id = Column(String, ForeignKey("playbooks.id"), nullable=False)
-    document_id = Column(String, ForeignKey("documents.id"), nullable=False)
-    results = Column(_JSON)  # [{rule_id, verdict, explanation}, ...]
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-
-class ReviewTable(Base):
-    __tablename__ = "review_tables"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    name = Column(String, nullable=False)
-    project_id = Column(String, ForeignKey("projects.id"), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    columns = relationship("ReviewTableColumn", back_populates="table")
-
-
-class ReviewTableColumn(Base):
-    __tablename__ = "review_table_columns"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    table_id = Column(String, ForeignKey("review_tables.id"), nullable=False)
-    type = Column(Enum(ColumnType), nullable=False)
-    header = Column(String, nullable=False)
-    extraction_query = Column(Text, nullable=False)
-    order_index = Column(Integer, default=0)
-
-    table = relationship("ReviewTable", back_populates="columns")
-
-
-class ReviewTableCell(Base):
-    __tablename__ = "review_table_cells"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    table_id = Column(String, ForeignKey("review_tables.id"), nullable=False)
-    document_id = Column(String, ForeignKey("documents.id"), nullable=False)
-    column_id = Column(String, ForeignKey("review_table_columns.id"), nullable=False)
-    value = Column(Text)
-    verified = Column(Boolean, default=False)
-
-
-# ---------- Knowledge / RAG ----------
-
-class KnowledgeSource(Base):
-    __tablename__ = "knowledge_sources"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    title = Column(String, nullable=False)  # e.g. "DPDPA 2023, Section 8"
-    jurisdiction = Column(String, default="India")
-    source_text = Column(Text, nullable=False)
-    qdrant_point_id = Column(String)  # reference to embedding in Qdrant
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-
-# ---------- Chat / Agents ----------
-
-class ChatThread(Base):
-    __tablename__ = "chat_threads"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    user_id = Column(String, ForeignKey("users.id"), nullable=False)
-    title = Column(String)
-    module = Column(String)  # "assistant" / "knowledge" / "contract_intelligence" / etc.
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    messages = relationship("ChatMessage", back_populates="thread")
-
-
-class ChatMessage(Base):
-    __tablename__ = "chat_messages"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    thread_id = Column(String, ForeignKey("chat_threads.id"), nullable=False)
-    role = Column(Enum(MessageRole), nullable=False)
-    content = Column(Text, nullable=False)
-    cited_sources = Column(_JSON)  # list of citation refs
-    step_log = Column(_JSON)  # live checklist steps, for the "Working..." UI
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    thread = relationship("ChatThread", back_populates="messages")
-
-
-class Citation(Base):
-    __tablename__ = "citations"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    message_id = Column(String, ForeignKey("chat_messages.id"), nullable=False)
-    source_type = Column(String)  # "document" | "knowledge_source"
-    source_id = Column(String, nullable=False)
-    supporting_text = Column(Text)
-
-
-# ---------- Workflows ----------
-
-class Workflow(Base):
-    __tablename__ = "workflows"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    name = Column(String, nullable=False)
-    category = Column(String)
-    description = Column(Text)
-    owner_id = Column(String, ForeignKey("users.id"), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    steps = relationship("WorkflowStep", back_populates="workflow")
-
-
-class WorkflowStep(Base):
-    __tablename__ = "workflow_steps"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    workflow_id = Column(String, ForeignKey("workflows.id"), nullable=False)
-    type = Column(Enum(WorkflowStepType), nullable=False)
-    order_index = Column(Integer, default=0)
-    config = Column(_JSON)  # step-specific config (prompt text, choices, condition logic, etc.)
-    collects_label = Column(String)  # e.g. "Supply Agreement", "Representation"
-    parent_step_id = Column(String, ForeignKey("workflow_steps.id"), nullable=True)
-
-    workflow = relationship("Workflow", back_populates="steps")
-
-
-class WorkflowRun(Base):
-    __tablename__ = "workflow_runs"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    workflow_id = Column(String, ForeignKey("workflows.id"), nullable=False)
-    user_id = Column(String, ForeignKey("users.id"), nullable=False)
-    current_step_id = Column(String, ForeignKey("workflow_steps.id"), nullable=True)
-    collected_values = Column(_JSON, default=dict)
-    status = Column(String, default="in_progress")  # in_progress / completed
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-
-# ---------- Command Center ----------
-
-class UsageEvent(Base):
-    __tablename__ = "usage_events"
-
-    id = Column(String, primary_key=True, default=gen_uuid)
-    workspace_id = Column(String, ForeignKey("workspaces.id"), nullable=False)
-    user_id = Column(String, ForeignKey("users.id"), nullable=False)
-    event_type = Column(String, nullable=False)  # "document_processed" / "risk_flag_found" / "query_run" / etc.
-    related_entity_type = Column(String)
-    related_entity_id = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+class WorkflowRunStatus(str, Enum):
+    pending = "pending"
+    in_progress = "in_progress"
+    completed = "completed"
+    failed = "failed"
+
+
+# ---------- Collection name constants ----------
+
+USERS = "users"
+WORKSPACES = "workspaces"
+PROJECTS = "projects"
+DOCUMENTS = "documents"
+KNOWLEDGE_SOURCES = "knowledge_sources"
+CHAT_THREADS = "chat_threads"
+CHAT_MESSAGES = "chat_messages"
+PLAYBOOKS = "playbooks"
+PLAYBOOK_RULES = "playbook_rules"
+PLAYBOOK_RUNS = "playbook_runs"
+REVIEW_TABLES = "review_tables"
+REVIEW_TABLE_COLUMNS = "review_table_columns"
+REVIEW_TABLE_CELLS = "review_table_cells"
+WORKFLOWS = "workflows"
+WORKFLOW_STEPS = "workflow_steps"
+WORKFLOW_RUNS = "workflow_runs"
+USAGE_EVENTS = "usage_events"
+INDIAN_LAW_CORPUS = "indian_law_corpus"
+
+
+# ---------- Document constructors ----------
+
+def new_workspace(name: str) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "name": name,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_user(email: str, name: str, hashed_password: str, workspace_id: str, role: str = "owner") -> dict:
+    return {
+        "_id": gen_uuid(),
+        "email": email,
+        "name": name,
+        "hashed_password": hashed_password,
+        "workspace_id": workspace_id,
+        "role": role,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_project(workspace_id: str, name: str, type: str = "private") -> dict:
+    return {
+        "_id": gen_uuid(),
+        "workspace_id": workspace_id,
+        "name": name,
+        "type": type,
+        "file_count": 0,
+        "storage_size_bytes": 0,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_document(project_id: str, filename: str, storage_path: str,
+                 extracted_text: str = "", doc_type_tag: str = None) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "project_id": project_id,
+        "filename": filename,
+        "storage_path": storage_path,
+        "extracted_text": extracted_text,
+        "doc_type_tag": doc_type_tag,
+        "uploaded_at": datetime.utcnow(),
+    }
+
+
+def new_knowledge_source(title: str, jurisdiction: str, source_text: str,
+                         qdrant_point_id: str = None) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "title": title,
+        "jurisdiction": jurisdiction,
+        "source_text": source_text,
+        "qdrant_point_id": qdrant_point_id,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_chat_thread(user_id: str, title: str = None, module: str = "assistant") -> dict:
+    return {
+        "_id": gen_uuid(),
+        "user_id": user_id,
+        "title": title,
+        "module": module,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_chat_message(thread_id: str, role: str, content: str,
+                     cited_sources=None, step_log=None) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "thread_id": thread_id,
+        "role": role,
+        "content": content,
+        "cited_sources": cited_sources,
+        "step_log": step_log,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_playbook(workspace_id: str, owner_id: str, name: str, scope: str = "private") -> dict:
+    return {
+        "_id": gen_uuid(),
+        "workspace_id": workspace_id,
+        "owner_id": owner_id,
+        "name": name,
+        "scope": scope,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_playbook_rule(playbook_id: str, rule_text: str,
+                      verdict_logic_prompt: str, order_index: int = 0) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "playbook_id": playbook_id,
+        "rule_text": rule_text,
+        "verdict_logic_prompt": verdict_logic_prompt,
+        "order_index": order_index,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_playbook_run(playbook_id: str, document_id: str, results: list) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "playbook_id": playbook_id,
+        "document_id": document_id,
+        "results": results,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_review_table(name: str, project_id: str) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "name": name,
+        "project_id": project_id,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_review_table_column(table_id: str, type: str, header: str,
+                            extraction_query: str, order_index: int = 0) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "table_id": table_id,
+        "type": type,
+        "header": header,
+        "extraction_query": extraction_query,
+        "order_index": order_index,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_review_table_cell(table_id: str, document_id: str,
+                          column_id: str, value: str = None) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "table_id": table_id,
+        "document_id": document_id,
+        "column_id": column_id,
+        "value": value,
+        "verified": False,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_workflow(name: str, owner_id: str, category: str = None,
+                 description: str = None) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "name": name,
+        "owner_id": owner_id,
+        "category": category,
+        "description": description,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_workflow_step(workflow_id: str, type: str, order_index: int = 0,
+                      config: dict = None, collects_label: str = None,
+                      parent_step_id: str = None) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "workflow_id": workflow_id,
+        "type": type,
+        "order_index": order_index,
+        "config": config or {},
+        "collects_label": collects_label,
+        "parent_step_id": parent_step_id,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_workflow_run(workflow_id: str, user_id: str, current_step_id: str = None,
+                     status: str = "pending", collected_values: dict = None) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "workflow_id": workflow_id,
+        "user_id": user_id,
+        "current_step_id": current_step_id,
+        "status": status,
+        "collected_values": collected_values or {},
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_usage_event(workspace_id: str, user_id: str, event_type: str,
+                    related_entity_type: str = None, related_entity_id: str = None) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "workspace_id": workspace_id,
+        "user_id": user_id,
+        "event_type": event_type,
+        "related_entity_type": related_entity_type,
+        "related_entity_id": related_entity_id,
+        "created_at": datetime.utcnow(),
+    }
+
+
+# ---------- Helper: normalize Mongo doc to schema-compatible dict ----------
+
+def to_schema(doc: dict) -> dict:
+    """Rename '_id' -> 'id' for Pydantic schema compatibility."""
+    if doc is None:
+        return None
+    d = dict(doc)
+    if "_id" in d:
+        d["id"] = d.pop("_id")
+    return d

@@ -1,12 +1,13 @@
 """
-Corpus service — fast, resilient full-text search (FTS5) over the
-169Pi / Alpie Indian Law dataset (47,789 legal records).
+Corpus service — full-text search over the Indian Law dataset using MongoDB text index.
+Replaces SQLite FTS5 with MongoDB $text search.
 """
 import logging
 import re
 from typing import Any, Dict, List, Optional
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from pymongo.database import Database
+
+from app.models.models import INDIAN_LAW_CORPUS
 
 logger = logging.getLogger(__name__)
 
@@ -25,122 +26,97 @@ def sanitize_tokens(query: str) -> List[str]:
 
 
 def search_corpus(
-    db: Session,
+    db: Database,
     query: str,
     limit: int = 4,
     category: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
-    Search the Indian Law corpus using SQLite FTS5 with safe fallback.
+    Search the Indian Law corpus using MongoDB text index.
 
-    1) Clean query into safe tokens.
-    2) First attempt: AND query across top significant tokens.
-    3) Second attempt: OR query ranked by BM25 if AND yields no results.
-    4) Returns structured list of hits with id, category, prompt, response, and snippet.
+    1) Attempt full-text $text search.
+    2) If no results, fall back to a regex keyword OR search.
+    Returns structured list of hits with id, category, prompt, response, snippet.
     """
     tokens = sanitize_tokens(query)
     if not tokens:
         return []
 
-    # Significant tokens (excluding common conversational stopwords)
     sig_tokens = [t for t in tokens if t.lower() not in STOPWORDS]
     if not sig_tokens:
         sig_tokens = tokens
 
     results = []
 
-    # Strategy 1: AND matching of significant tokens
-    and_query = " ".join(f'"{t}"' for t in sig_tokens[:8])
+    # Strategy 1: MongoDB $text search (requires text index on prompt+response+category)
+    text_query = " ".join(sig_tokens[:8])
     try:
+        mongo_filter: dict = {"$text": {"$search": text_query}}
         if category:
-            stmt = text("""
-                SELECT c.id, c.category, c.prompt, c.response
-                FROM indian_law_fts f
-                JOIN indian_law_corpus c ON c.id = f.rowid
-                WHERE indian_law_fts MATCH :q AND c.category = :cat
-                ORDER BY rank
-                LIMIT :limit;
-            """)
-            raw = db.execute(stmt, {"q": and_query, "cat": category, "limit": limit}).fetchall()
-        else:
-            stmt = text("""
-                SELECT c.id, c.category, c.prompt, c.response
-                FROM indian_law_fts f
-                JOIN indian_law_corpus c ON c.id = f.rowid
-                WHERE indian_law_fts MATCH :q
-                ORDER BY rank
-                LIMIT :limit;
-            """)
-            raw = db.execute(stmt, {"q": and_query, "limit": limit}).fetchall()
+            mongo_filter["category"] = category
 
-        for row in raw:
+        cursor = (
+            db[INDIAN_LAW_CORPUS]
+            .find(
+                mongo_filter,
+                {"score": {"$meta": "textScore"}},
+            )
+            .sort([("score", {"$meta": "textScore"})])
+            .limit(limit)
+        )
+
+        for row in cursor:
             results.append({
-                "id": row[0],
-                "category": row[1] or "General Indian Law",
-                "prompt": row[2] or "",
-                "response": row[3] or "",
-                "snippet": f"Q: {(row[2] or '')[:200]}\nA: {(row[3] or '')[:600]}",
+                "id": row["_id"],
+                "category": row.get("category") or "General Indian Law",
+                "prompt": row.get("prompt") or "",
+                "response": row.get("response") or "",
+                "snippet": f"Q: {(row.get('prompt') or '')[:200]}\nA: {(row.get('response') or '')[:600]}",
                 "score": 0.95,
             })
     except Exception as e:
-        logger.debug(f"Corpus AND search failed or no match: {e}")
+        logger.debug(f"Corpus $text search failed or index missing: {e}")
 
     if results:
         return results
 
-    # Strategy 2: OR matching with BM25 ranking (fallback)
-    or_query = " OR ".join(f'"{t}"' for t in sig_tokens[:10])
+    # Strategy 2: Regex OR fallback across prompt+response
     try:
-        if category:
-            stmt = text("""
-                SELECT c.id, c.category, c.prompt, c.response
-                FROM indian_law_fts f
-                JOIN indian_law_corpus c ON c.id = f.rowid
-                WHERE indian_law_fts MATCH :q AND c.category = :cat
-                ORDER BY rank
-                LIMIT :limit;
-            """)
-            raw = db.execute(stmt, {"q": or_query, "cat": category, "limit": limit}).fetchall()
-        else:
-            stmt = text("""
-                SELECT c.id, c.category, c.prompt, c.response
-                FROM indian_law_fts f
-                JOIN indian_law_corpus c ON c.id = f.rowid
-                WHERE indian_law_fts MATCH :q
-                ORDER BY rank
-                LIMIT :limit;
-            """)
-            raw = db.execute(stmt, {"q": or_query, "limit": limit}).fetchall()
+        or_patterns = [{"$or": [
+            {"prompt": {"$regex": t, "$options": "i"}},
+            {"response": {"$regex": t, "$options": "i"}},
+        ]} for t in sig_tokens[:6]]
 
-        for row in raw:
+        mongo_filter = {"$or": or_patterns} if or_patterns else {}
+        if category:
+            mongo_filter = {"$and": [{"category": category}, mongo_filter]}
+
+        cursor = db[INDIAN_LAW_CORPUS].find(mongo_filter).limit(limit)
+        for row in cursor:
             results.append({
-                "id": row[0],
-                "category": row[1] or "General Indian Law",
-                "prompt": row[2] or "",
-                "response": row[3] or "",
-                "snippet": f"Q: {(row[2] or '')[:200]}\nA: {(row[3] or '')[:600]}",
+                "id": row["_id"],
+                "category": row.get("category") or "General Indian Law",
+                "prompt": row.get("prompt") or "",
+                "response": row.get("response") or "",
+                "snippet": f"Q: {(row.get('prompt') or '')[:200]}\nA: {(row.get('response') or '')[:600]}",
                 "score": 0.88,
             })
     except Exception as e:
-        logger.warning(f"Corpus OR search failed: {e}")
+        logger.warning(f"Corpus regex search failed: {e}")
 
     return results
 
 
-def get_corpus_stats(db: Session) -> Dict[str, Any]:
+def get_corpus_stats(db: Database) -> Dict[str, Any]:
     """Return summary statistics about the Indian law corpus."""
     try:
-        total = db.execute(text("SELECT COUNT(*) FROM indian_law_corpus;")).scalar() or 0
-        categories_raw = db.execute(
-            text("""
-                SELECT category, COUNT(*) as cnt
-                FROM indian_law_corpus
-                GROUP BY category
-                ORDER BY cnt DESC
-                LIMIT 15;
-            """)
-        ).fetchall()
-        categories = [{"name": row[0] or "General", "count": row[1]} for row in categories_raw]
+        total = db[INDIAN_LAW_CORPUS].count_documents({})
+        categories_raw = list(db[INDIAN_LAW_CORPUS].aggregate([
+            {"$group": {"_id": "$category", "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}},
+            {"$limit": 15},
+        ]))
+        categories = [{"name": row["_id"] or "General", "count": row["count"]} for row in categories_raw]
 
         return {
             "total_records": total,

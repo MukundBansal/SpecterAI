@@ -1,16 +1,11 @@
 import os
-from typing import Optional
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """
-    Central app config. Everything pulled from environment variables (.env),
-    nothing hardcoded. See .env.example for the full list of required keys.
-
-    For quick local dev, only JWT_SECRET is required — SQLite and mock
-    services will be used for the rest.
+    Central app config. Everything pulled from environment variables (.env).
+    SQLite replaced by MongoDB. Qdrant and Groq remain optional.
     """
 
     model_config = SettingsConfigDict(
@@ -18,8 +13,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Postgres (falls back to SQLite for local dev)
-    database_url: str = f"sqlite:///{os.path.join(os.path.dirname(__file__), '..', '..', 'specterai_dev.db')}"
+    # MongoDB
+    mongodb_url: str = "mongodb://localhost:27017"
+    mongodb_db: str = "specterai"
 
     # Qdrant (optional — set to empty string to disable vector features)
     qdrant_url: str = ""
@@ -45,10 +41,6 @@ class Settings(BaseSettings):
     @property
     def has_groq(self) -> bool:
         return bool(self.groq_api_key) and self.groq_api_key != "your_groq_api_key_here"
-
-    @property
-    def is_sqlite(self) -> bool:
-        return self.database_url.startswith("sqlite")
 
 
 settings = Settings()

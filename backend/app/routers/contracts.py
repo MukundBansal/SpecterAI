@@ -1,21 +1,17 @@
 """
 Contract Intelligence router — playbooks, rules, and playbook runs.
+MongoDB-backed (replaces SQLAlchemy).
 """
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.models.models import (
-    Document,
-    Playbook,
-    PlaybookRule,
-    PlaybookRun,
-    Project,
-    User,
-    UsageEvent,
+    DOCUMENTS, PLAYBOOKS, PLAYBOOK_RULES, PLAYBOOK_RUNS, USAGE_EVENTS,
+    new_playbook, new_playbook_rule, new_playbook_run, new_usage_event, to_schema,
 )
 from app.schemas.schemas import (
     PlaybookCreate,
@@ -35,236 +31,210 @@ router = APIRouter()
 
 @router.get("/playbooks", response_model=list[PlaybookOut])
 def list_playbooks(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """List all playbooks in the user's workspace."""
-    playbooks = (
-        db.query(Playbook)
-        .filter(Playbook.workspace_id == current_user.workspace_id)
-        .order_by(Playbook.created_at.desc())
-        .all()
+    playbooks = list(
+        db[PLAYBOOKS]
+        .find({"workspace_id": current_user["workspace_id"]})
+        .sort("created_at", -1)
     )
-    return [PlaybookOut.model_validate(p) for p in playbooks]
+    return [PlaybookOut(**to_schema(p)) for p in playbooks]
 
 
 @router.post("/playbooks", response_model=PlaybookOut, status_code=201)
 def create_playbook(
     body: PlaybookCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Create a new playbook."""
-    playbook = Playbook(
-        workspace_id=current_user.workspace_id,
-        owner_id=current_user.id,
+    pb = new_playbook(
+        workspace_id=current_user["workspace_id"],
+        owner_id=current_user["id"],
         name=body.name,
         scope=body.scope,
     )
-    db.add(playbook)
-    db.commit()
-    db.refresh(playbook)
-    return PlaybookOut.model_validate(playbook)
+    db[PLAYBOOKS].insert_one(pb)
+    return PlaybookOut(**to_schema(pb))
 
 
 @router.get("/playbooks/{playbook_id}", response_model=PlaybookDetail)
 def get_playbook(
     playbook_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Get a playbook with all its rules."""
-    playbook = db.query(Playbook).filter(
-        Playbook.id == playbook_id,
-        Playbook.workspace_id == current_user.workspace_id,
-    ).first()
-    if not playbook:
+    pb = db[PLAYBOOKS].find_one({
+        "_id": playbook_id,
+        "workspace_id": current_user["workspace_id"],
+    })
+    if not pb:
         raise HTTPException(status_code=404, detail="Playbook not found")
 
-    rules = (
-        db.query(PlaybookRule)
-        .filter(PlaybookRule.playbook_id == playbook_id)
-        .order_by(PlaybookRule.order_index.asc())
-        .all()
+    rules = list(
+        db[PLAYBOOK_RULES]
+        .find({"playbook_id": playbook_id})
+        .sort("order_index", 1)
     )
 
     return PlaybookDetail(
-        playbook=PlaybookOut.model_validate(playbook),
-        rules=[PlaybookRuleOut.model_validate(r) for r in rules],
+        playbook=PlaybookOut(**to_schema(pb)),
+        rules=[PlaybookRuleOut(**to_schema(r)) for r in rules],
     )
 
 
 @router.delete("/playbooks/{playbook_id}", status_code=204)
 def delete_playbook(
     playbook_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Delete a playbook and its rules."""
-    playbook = db.query(Playbook).filter(
-        Playbook.id == playbook_id,
-        Playbook.workspace_id == current_user.workspace_id,
-    ).first()
-    if not playbook:
+    pb = db[PLAYBOOKS].find_one({
+        "_id": playbook_id,
+        "workspace_id": current_user["workspace_id"],
+    })
+    if not pb:
         raise HTTPException(status_code=404, detail="Playbook not found")
 
-    db.query(PlaybookRule).filter(PlaybookRule.playbook_id == playbook_id).delete()
-    db.delete(playbook)
-    db.commit()
+    db[PLAYBOOK_RULES].delete_many({"playbook_id": playbook_id})
+    db[PLAYBOOKS].delete_one({"_id": playbook_id})
 
 
-@router.post(
-    "/playbooks/{playbook_id}/rules",
-    response_model=PlaybookRuleOut,
-    status_code=201,
-)
+@router.post("/playbooks/{playbook_id}/rules", response_model=PlaybookRuleOut, status_code=201)
 def add_rule(
     playbook_id: str,
     body: PlaybookRuleCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Add a rule to a playbook."""
-    playbook = db.query(Playbook).filter(
-        Playbook.id == playbook_id,
-        Playbook.workspace_id == current_user.workspace_id,
-    ).first()
-    if not playbook:
+    pb = db[PLAYBOOKS].find_one({
+        "_id": playbook_id,
+        "workspace_id": current_user["workspace_id"],
+    })
+    if not pb:
         raise HTTPException(status_code=404, detail="Playbook not found")
 
-    rule = PlaybookRule(
+    rule = new_playbook_rule(
         playbook_id=playbook_id,
         rule_text=body.rule_text,
         verdict_logic_prompt=body.verdict_logic_prompt,
         order_index=body.order_index,
     )
-    db.add(rule)
-    db.commit()
-    db.refresh(rule)
-    return PlaybookRuleOut.model_validate(rule)
+    db[PLAYBOOK_RULES].insert_one(rule)
+    return PlaybookRuleOut(**to_schema(rule))
 
 
 @router.delete("/playbooks/{playbook_id}/rules/{rule_id}", status_code=204)
 def delete_rule(
     playbook_id: str,
     rule_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Delete a playbook rule."""
-    rule = db.query(PlaybookRule).filter(
-        PlaybookRule.id == rule_id,
-        PlaybookRule.playbook_id == playbook_id,
-    ).first()
+    rule = db[PLAYBOOK_RULES].find_one({
+        "_id": rule_id,
+        "playbook_id": playbook_id,
+    })
     if not rule:
         raise HTTPException(status_code=404, detail="Rule not found")
-    db.delete(rule)
-    db.commit()
+    db[PLAYBOOK_RULES].delete_one({"_id": rule_id})
 
 
 @router.post("/run", response_model=PlaybookRunOut)
 def run_playbook(
     body: PlaybookRunRequest,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
-    """
-    Execute a playbook against a document. Evaluates each rule using the LLM
-    and stores results.
-    """
-    # Get playbook and rules
-    playbook = db.query(Playbook).filter(
-        Playbook.id == body.playbook_id,
-        Playbook.workspace_id == current_user.workspace_id,
-    ).first()
-    if not playbook:
+    """Execute a playbook against a document."""
+    pb = db[PLAYBOOKS].find_one({
+        "_id": body.playbook_id,
+        "workspace_id": current_user["workspace_id"],
+    })
+    if not pb:
         raise HTTPException(status_code=404, detail="Playbook not found")
 
-    rules = (
-        db.query(PlaybookRule)
-        .filter(PlaybookRule.playbook_id == body.playbook_id)
-        .order_by(PlaybookRule.order_index.asc())
-        .all()
+    rules = list(
+        db[PLAYBOOK_RULES]
+        .find({"playbook_id": body.playbook_id})
+        .sort("order_index", 1)
     )
     if not rules:
         raise HTTPException(status_code=400, detail="Playbook has no rules")
 
-    # Get document
-    document = db.query(Document).filter(Document.id == body.document_id).first()
+    document = db[DOCUMENTS].find_one({"_id": body.document_id})
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
-    if not document.extracted_text:
+    if not document.get("extracted_text"):
         raise HTTPException(status_code=400, detail="Document has no extracted text")
 
-    # Run each rule
     results = []
     for rule in rules:
         try:
             evaluation = llm_service.run_playbook_rule(
-                document_text=document.extracted_text,
-                rule_text=rule.rule_text,
-                verdict_logic=rule.verdict_logic_prompt,
+                document_text=document["extracted_text"],
+                rule_text=rule["rule_text"],
+                verdict_logic=rule["verdict_logic_prompt"],
             )
             results.append({
-                "rule_id": rule.id,
+                "rule_id": rule["_id"],
                 "verdict": evaluation.get("verdict", "needs_review"),
                 "explanation": evaluation.get("explanation", ""),
             })
         except Exception as e:
-            logger.error(f"Rule evaluation failed for rule {rule.id}: {e}")
+            logger.error(f"Rule evaluation failed for rule {rule['_id']}: {e}")
             results.append({
-                "rule_id": rule.id,
+                "rule_id": rule["_id"],
                 "verdict": "needs_review",
                 "explanation": f"Evaluation failed: {str(e)}",
             })
 
-    # Save playbook run
-    run = PlaybookRun(
+    run = new_playbook_run(
         playbook_id=body.playbook_id,
         document_id=body.document_id,
         results=results,
     )
-    db.add(run)
+    db[PLAYBOOK_RUNS].insert_one(run)
 
-    # Log usage event
-    event = UsageEvent(
-        workspace_id=current_user.workspace_id,
-        user_id=current_user.id,
+    event = new_usage_event(
+        workspace_id=current_user["workspace_id"],
+        user_id=current_user["id"],
         event_type="playbook_run",
         related_entity_type="playbook",
         related_entity_id=body.playbook_id,
     )
-    db.add(event)
+    db[USAGE_EVENTS].insert_one(event)
 
-    db.commit()
-    db.refresh(run)
-
+    run_s = to_schema(run)
     return PlaybookRunOut(
-        id=run.id,
-        playbook_id=run.playbook_id,
-        document_id=run.document_id,
+        id=run_s["id"],
+        playbook_id=run_s["playbook_id"],
+        document_id=run_s["document_id"],
         results=[PlaybookRunResult(**r) for r in results],
-        created_at=run.created_at,
+        created_at=run_s["created_at"],
     )
 
 
 @router.get("/runs", response_model=list[PlaybookRunOut])
 def list_runs(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """List all playbook runs in the workspace."""
-    # Get all playbook IDs in workspace
     playbook_ids = [
-        p.id for p in
-        db.query(Playbook.id)
-        .filter(Playbook.workspace_id == current_user.workspace_id)
-        .all()
+        p["_id"] for p in db[PLAYBOOKS].find(
+            {"workspace_id": current_user["workspace_id"]}, {"_id": 1}
+        )
     ]
-    runs = (
-        db.query(PlaybookRun)
-        .filter(PlaybookRun.playbook_id.in_(playbook_ids))
-        .order_by(PlaybookRun.created_at.desc())
-        .all()
+    runs = list(
+        db[PLAYBOOK_RUNS]
+        .find({"playbook_id": {"$in": playbook_ids}})
+        .sort("created_at", -1)
     )
-    return [PlaybookRunOut.model_validate(r) for r in runs]
+    return [PlaybookRunOut(**to_schema(r)) for r in runs]
