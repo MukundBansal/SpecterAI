@@ -142,6 +142,56 @@
   transform: scale(1.04);
 }
 
+.nav-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 20px;
+  border-radius: 100px;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--terracotta);
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nav-secondary-btn:hover {
+  background: rgba(60, 42, 30, 0.06);
+  border-color: var(--terracotta);
+}
+
+.nav-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 18px;
+  border-radius: 100px;
+  background: transparent;
+  border: 1px solid rgba(192, 57, 43, 0.35);
+  color: #c0392b;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nav-logout-btn:hover {
+  background: rgba(192, 57, 43, 0.08);
+  border-color: #c0392b;
+}
+
 /* ================================================================
    HERO — Centered layout with framed statue
    Large heading centered at top, statue in thin rectangle,

@@ -8,18 +8,16 @@ import "./Home.css";
 
 
 export default function Home() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [navScrolled, setNavScrolled] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
   const revealRefs = useRef([]);
 
-  const handleGetStarted = () => {
-    if (isAuthenticated) {
-      navigate("/assistant");
-    } else {
-      setShowAuth(true);
-    }
+  const handleOpenAuth = (mode = "login") => {
+    setAuthMode(mode);
+    setShowAuth(true);
   };
 
   const handleAuthClose = () => {
@@ -63,7 +61,7 @@ export default function Home() {
 
   return (
     <div className="landing">
-      {showAuth && <AuthModal onClose={handleAuthClose} onSuccess={handleAuthSuccess} />}
+      {showAuth && <AuthModal onClose={handleAuthClose} onSuccess={handleAuthSuccess} initialMode={authMode} />}
       {/* ---- NAVBAR ---- */}
       <nav className={`landing-nav${navScrolled ? " scrolled" : ""}`}>
         <Link to="/" className="nav-logo">SpecterAI</Link>
@@ -73,9 +71,27 @@ export default function Home() {
           <a href="#services" className="nav-link">About</a>
           <a href="#contact" className="nav-link">Contact</a>
         </div>
-        <button className="nav-cta-pill" onClick={handleGetStarted}>
-          GET STARTED
-        </button>
+        <div className="nav-actions" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {isAuthenticated ? (
+            <>
+              <button className="nav-secondary-btn" onClick={() => navigate("/assistant")}>
+                Dashboard ↗
+              </button>
+              <button className="nav-logout-btn" onClick={logout} title="Sign out">
+                Log Out
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="nav-secondary-btn" onClick={() => handleOpenAuth("login")}>
+                Log In
+              </button>
+              <button className="nav-cta-pill" onClick={() => handleOpenAuth("register")}>
+                Get Started
+              </button>
+            </>
+          )}
+        </div>
       </nav>
 
       {/* ---- HERO ---- */}

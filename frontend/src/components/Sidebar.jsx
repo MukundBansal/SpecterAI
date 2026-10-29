@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { vaultApi } from "../api/client";
+import AuthModal from "./AuthModal";
 
 /* ---- Icon components ---- */
 const PlusIcon = () => (
@@ -64,6 +65,14 @@ const LogoutIcon = () => (
   </svg>
 );
 
+const LoginIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+    <polyline points="10 17 15 12 10 7" />
+    <line x1="15" y1="12" x2="3" y2="12" />
+  </svg>
+);
+
 const navItems = [
   { to: "/assistant", label: "Assistant", Icon: ChatIcon },
   { to: "/vault", label: "Vaults", Icon: VaultIcon },
@@ -81,9 +90,10 @@ function stringToColor(str) {
 }
 
 export default function Sidebar() {
-  const { user, logout } = useAuth();
+  const { user, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Load vault projects
   useEffect(() => {
@@ -172,7 +182,7 @@ export default function Sidebar() {
         )}
       </div>
 
-      {/* ---- Footer: Settings + User ---- */}
+      {/* ---- Footer: Settings + User + Auth Actions ---- */}
       <div className="sidebar-footer">
         <NavLink
           to="/settings"
@@ -181,32 +191,44 @@ export default function Sidebar() {
           <SettingsIcon />
           Settings
         </NavLink>
-        <div className="sidebar-user">
-          <span className="sidebar-user-avatar">{initials}</span>
-          <span className="sidebar-user-name" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {displayName}
-          </span>
-          <button
-            onClick={handleLogout}
-            title="Sign out"
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              padding: "4px",
-              color: "inherit",
-              opacity: 0.5,
-              display: "flex",
-              alignItems: "center",
-              marginLeft: "auto",
-              flexShrink: 0,
-            }}
-            className="sidebar-icon-btn"
-          >
-            <LogoutIcon />
-          </button>
-        </div>
+
+        {isAuthenticated ? (
+          <>
+            <div className="sidebar-user">
+              <span className="sidebar-user-avatar">{initials}</span>
+              <span className="sidebar-user-name" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {displayName}
+              </span>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="sidebar-auth-action-btn sidebar-logout-btn"
+              title="Log Out of SpecterAI"
+            >
+              <LogoutIcon />
+              <span>Log Out</span>
+            </button>
+          </>
+        ) : (
+          <div className="sidebar-auth-box">
+            <button
+              onClick={() => setShowAuthModal(true)}
+              className="sidebar-auth-action-btn sidebar-login-btn"
+            >
+              <LoginIcon />
+              <span>Log In</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {showAuthModal && (
+        <AuthModal
+          initialMode="login"
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={() => setShowAuthModal(false)}
+        />
+      )}
     </aside>
   );
 }

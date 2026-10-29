@@ -343,6 +343,64 @@ body {
   color: var(--sidebar-text);
 }
 
+.sidebar-auth-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+
+.sidebar-auth-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+}
+
+.sidebar-logout-btn {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--sidebar-text-dim);
+  border-color: rgba(255, 255, 255, 0.1);
+  margin-top: 4px;
+}
+
+.sidebar-logout-btn:hover {
+  background: rgba(192, 57, 43, 0.15);
+  color: #ff7b72;
+  border-color: rgba(192, 57, 43, 0.35);
+}
+
+.sidebar-logout-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sidebar-login-btn {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.sidebar-login-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  box-shadow: 0 2px 8px rgba(184, 80, 50, 0.25);
+}
+
+.sidebar-login-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* ================================================================
    MAIN CONTENT AREA
    ================================================================ */
