@@ -366,3 +366,191 @@
 .workflow-history-row:hover {
   background: rgba(60, 42, 30, 0.02);
 }
+
+/* ================================================================
+   WORKFLOW REPORT EXECUTIVE FORMATTER & TABLES
+   ================================================================ */
+.workflow-report-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.workflow-section-heading {
+  font-family: var(--font-heading);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -0.01em;
+  margin: 18px 0 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.4;
+}
+
+.workflow-section-heading:first-child {
+  margin-top: 0;
+}
+
+.workflow-p {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text);
+  margin: 4px 0;
+}
+
+.workflow-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+/* Table Styles */
+.workflow-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+}
+
+.workflow-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.workflow-table th {
+  background: rgba(60, 42, 30, 0.05);
+  color: var(--accent);
+  font-weight: 700;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font-body);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.workflow-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: top;
+}
+
+.workflow-table tr:last-child td {
+  border-bottom: none;
+}
+
+.workflow-table tr:hover td {
+  background: rgba(60, 42, 30, 0.015);
+}
+
+/* Risk Badges */
+.workflow-risk-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.workflow-risk-badge.badge-critical,
+.workflow-risk-badge.badge-red {
+  background: rgba(192, 57, 43, 0.12);
+  color: #c0392b;
+  border: 1px solid rgba(192, 57, 43, 0.25);
+}
+
+.workflow-risk-badge.badge-high {
+  background: rgba(211, 84, 0, 0.12);
+  color: #d35400;
+  border: 1px solid rgba(211, 84, 0, 0.25);
+}
+
+.workflow-risk-badge.badge-medium,
+.workflow-risk-badge.badge-yellow {
+  background: rgba(212, 169, 106, 0.2);
+  color: #936316;
+  border: 1px solid rgba(212, 169, 106, 0.35);
+}
+
+.workflow-risk-badge.badge-low,
+.workflow-risk-badge.badge-green {
+  background: rgba(39, 174, 96, 0.12);
+  color: #27ae60;
+  border: 1px solid rgba(39, 174, 96, 0.25);
+}
+
+/* Lists and Steps */
+.workflow-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.workflow-list-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.workflow-bullet-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.75;
+  flex-shrink: 0;
+  transform: translateY(-2px);
+}
+
+.workflow-steps {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.workflow-step-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.workflow-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(60, 42, 30, 0.08);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}

@@ -142,6 +142,238 @@ const TEMPLATES = [
   },
 ];
 
+// Renders inline formatted elements (**bold**, *italic*, `code`, and risk badges)
+function renderWorkflowInline(text) {
+  if (!text) return null;
+  const t = text.replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**");
+
+  const cleanText = t.replace(/^\*{2}([^*]+)\*{2}$/, "$1").trim().toUpperCase();
+  if (cleanText === "CRITICAL" || cleanText === "RED FLAG") {
+    return <span className="workflow-risk-badge badge-critical">{cleanText}</span>;
+  }
+  if (cleanText === "HIGH") {
+    return <span className="workflow-risk-badge badge-high">{cleanText}</span>;
+  }
+  if (cleanText === "MEDIUM" || cleanText === "YELLOW FLAG") {
+    return <span className="workflow-risk-badge badge-medium">{cleanText}</span>;
+  }
+  if (cleanText === "LOW" || cleanText === "GREEN FLAG") {
+    return <span className="workflow-risk-badge badge-low">{cleanText}</span>;
+  }
+
+  const tokens = [];
+  const regex = /(\*\*.*?\*\*|\*.*?\*|`.*?`)/g;
+  let lastIndex = 0;
+  let match;
+  let key = 0;
+
+  while ((match = regex.exec(t)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push(t.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**") && token.length >= 4) {
+      const inner = token.slice(2, -2);
+      const innerUpper = inner.trim().toUpperCase();
+      if (innerUpper === "CRITICAL" || innerUpper === "RED FLAG") {
+        tokens.push(<span key={key++} className="workflow-risk-badge badge-critical">{innerUpper}</span>);
+      } else if (innerUpper === "HIGH") {
+        tokens.push(<span key={key++} className="workflow-risk-badge badge-high">{innerUpper}</span>);
+      } else if (innerUpper === "MEDIUM" || innerUpper === "YELLOW FLAG") {
+        tokens.push(<span key={key++} className="workflow-risk-badge badge-medium">{innerUpper}</span>);
+      } else if (innerUpper === "LOW" || innerUpper === "GREEN FLAG") {
+        tokens.push(<span key={key++} className="workflow-risk-badge badge-low">{innerUpper}</span>);
+      } else {
+        tokens.push(<strong key={key++} className="legal-bold">{inner}</strong>);
+      }
+    } else if (token.startsWith("*") && token.endsWith("*") && token.length >= 2) {
+      tokens.push(<em key={key++} className="legal-italic">{token.slice(1, -1)}</em>);
+    } else if (token.startsWith("`") && token.endsWith("`") && token.length >= 2) {
+      tokens.push(<code key={key++} className="legal-code">{token.slice(1, -1)}</code>);
+    } else {
+      tokens.push(token);
+    }
+    lastIndex = regex.lastIndex;
+  }
+  if (lastIndex < t.length) {
+    tokens.push(t.slice(lastIndex));
+  }
+  return tokens;
+}
+
+function WorkflowReportView({ content }) {
+  if (!content) return <p style={{ color: "var(--text-muted)", margin: 0 }}>No output generated.</p>;
+
+  const cleaned = content
+    .replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**")
+    .replace(/^([ \t]*)#{1,6}[ \t]+/gm, "$1### ");
+
+  const lines = cleaned.split("\n");
+  const blocks = [];
+  let currentTable = null;
+  let currentList = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      if (currentTable) { blocks.push(currentTable); currentTable = null; }
+      if (currentList) { blocks.push(currentList); currentList = null; }
+      continue;
+    }
+
+    // Horizontal divider
+    if (/^[-*_]{3,}$/.test(trimmed)) {
+      if (currentTable) { blocks.push(currentTable); currentTable = null; }
+      if (currentList) { blocks.push(currentList); currentList = null; }
+      blocks.push({ type: "divider" });
+      continue;
+    }
+
+    // Markdown table row
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      if (currentList) { blocks.push(currentList); currentList = null; }
+      if (/^\|[\s\-:|]+\|$/.test(trimmed)) {
+        continue;
+      }
+      const cells = trimmed
+        .slice(1, -1)
+        .split("|")
+        .map((c) => c.trim());
+
+      if (!currentTable) {
+        currentTable = { type: "table", headers: cells, rows: [] };
+      } else {
+        currentTable.rows.push(cells);
+      }
+      continue;
+    } else {
+      if (currentTable) {
+        blocks.push(currentTable);
+        currentTable = null;
+      }
+    }
+
+    // Headings (### Title or **Title:**)
+    const hashHeading = trimmed.match(/^#{1,6}\s*(.*)/);
+    const numBoldHeading = trimmed.match(/^([0-9]+\.)\s*\*{1,2}([^*]+)\*{1,2}:?$/);
+    const boldHeading = trimmed.match(/^\*{2}([^*]+)\*{2}:?$/);
+
+    if (hashHeading || numBoldHeading || boldHeading) {
+      if (currentList) { blocks.push(currentList); currentList = null; }
+      let hText = "";
+      if (hashHeading) hText = hashHeading[1].replace(/\*{1,2}/g, "").trim();
+      else if (numBoldHeading) hText = `${numBoldHeading[1]} ${numBoldHeading[2]}`.trim();
+      else if (boldHeading) hText = boldHeading[1].trim();
+      blocks.push({ type: "heading", text: hText });
+      continue;
+    }
+
+    // Numbered step
+    const numMatch = trimmed.match(/^([0-9]+)\.[ \t]+(.*)/);
+    if (numMatch) {
+      if (!currentList || currentList.type !== "number") {
+        if (currentList) blocks.push(currentList);
+        currentList = { type: "number", items: [] };
+      }
+      currentList.items.push({ num: numMatch[1], text: numMatch[2] });
+      continue;
+    }
+
+    // Bullet item
+    const bulletMatch = trimmed.match(/^[•\*\-\+][ \t]+(.*)/);
+    if (bulletMatch) {
+      if (!currentList || currentList.type !== "bullet") {
+        if (currentList) blocks.push(currentList);
+        currentList = { type: "bullet", items: [] };
+      }
+      currentList.items.push(bulletMatch[1]);
+      continue;
+    }
+
+    // Regular paragraph
+    if (currentList) { blocks.push(currentList); currentList = null; }
+    blocks.push({ type: "paragraph", text: trimmed });
+  }
+
+  if (currentTable) blocks.push(currentTable);
+  if (currentList) blocks.push(currentList);
+
+  return (
+    <div className="workflow-report-view">
+      {blocks.map((block, idx) => {
+        if (block.type === "heading") {
+          return (
+            <h4 key={idx} className="workflow-section-heading">
+              {renderWorkflowInline(block.text)}
+            </h4>
+          );
+        }
+        if (block.type === "divider") {
+          return <hr key={idx} className="workflow-divider" />;
+        }
+        if (block.type === "table") {
+          return (
+            <div key={idx} className="workflow-table-wrap">
+              <table className="workflow-table">
+                <thead>
+                  <tr>
+                    {block.headers.map((h, hIdx) => (
+                      <th key={hIdx}>{renderWorkflowInline(h)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rIdx) => (
+                    <tr key={rIdx}>
+                      {row.map((cell, cIdx) => (
+                        <td key={cIdx}>{renderWorkflowInline(cell)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+        if (block.type === "number") {
+          return (
+            <ol key={idx} className="workflow-steps">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="workflow-step-item">
+                  <span className="workflow-step-num">{item.num}</span>
+                  <span style={{ flex: 1 }}>{renderWorkflowInline(item.text)}</span>
+                </li>
+              ))}
+            </ol>
+          );
+        }
+        if (block.type === "bullet") {
+          return (
+            <ul key={idx} className="workflow-list">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="workflow-list-item">
+                  <span className="workflow-bullet-dot" />
+                  <span style={{ flex: 1 }}>{renderWorkflowInline(item)}</span>
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        if (block.type === "paragraph") {
+          return (
+            <p key={idx} className="workflow-p">
+              {renderWorkflowInline(block.text)}
+            </p>
+          );
+        }
+        return null;
+      })}
+    </div>
+  );
+}
+
 export default function Workflows() {
   const [workflows, setWorkflows] = useState([]);
   const [runs, setRuns] = useState([]);
@@ -597,9 +829,7 @@ export default function Workflows() {
                   </div>
 
                   <div className="workflow-output-box">
-                    <pre style={{ whiteSpace: "pre-wrap", fontFamily: "var(--font-body)", margin: 0 }}>
-                      {activeRunResult.collected_values?.final_output || "No output generated."}
-                    </pre>
+                    <WorkflowReportView content={activeRunResult.collected_values?.final_output || ""} />
                   </div>
                 </div>
               )}

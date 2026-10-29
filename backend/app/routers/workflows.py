@@ -428,6 +428,37 @@ def create_workflow(
     return WorkflowOut.model_validate(workflow)
 
 
+@router.get("/runs", response_model=list[WorkflowRunOut])
+def list_runs(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List all workflow runs for the current user."""
+    runs = (
+        db.query(WorkflowRun)
+        .filter(WorkflowRun.user_id == current_user.id)
+        .order_by(WorkflowRun.created_at.desc())
+        .all()
+    )
+    return [WorkflowRunOut.model_validate(r) for r in runs]
+
+
+@router.get("/runs/{run_id}", response_model=WorkflowRunOut)
+def get_run(
+    run_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Get a specific workflow run."""
+    run = db.query(WorkflowRun).filter(
+        WorkflowRun.id == run_id,
+        WorkflowRun.user_id == current_user.id,
+    ).first()
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+    return WorkflowRunOut.model_validate(run)
+
+
 @router.get("/{workflow_id}", response_model=WorkflowDetail)
 def get_workflow(
     workflow_id: str,
@@ -594,11 +625,24 @@ def start_run(
             )
 
             try:
+                workflow_system_prompt = (
+                    "You are SpecterAI's Senior Legal Intelligence & Corporate Advisory Workflow Agent in India.\n\n"
+                    "EXECUTIVE PRESENTATION STANDARDS:\n"
+                    "- NEVER output raw hashtag characters ('###', '##', '#') anywhere in the report.\n"
+                    "- NEVER output broken asterisks or malformed markdown symbols (+*, *+).\n"
+                    "- Organize sections using clean uppercase titles or numbered Roman/Arabic headings.\n"
+                    "- When presenting tables or clause matrices, maintain clean markdown table structure with headers.\n"
+                    "- Deliver authoritative, rigorous, and actionable legal analysis under Indian statutory law."
+                )
                 ai_resp = llm_service.chat_completion(
-                    messages=[{"role": "user", "content": formatted_prompt}],
+                    messages=[
+                        {"role": "system", "content": workflow_system_prompt},
+                        {"role": "user", "content": formatted_prompt},
+                    ],
                     temperature=0.2,
                     max_tokens=2500,
                 )
+                ai_resp = llm_service.sanitize_legal_response(ai_resp)
             except Exception as e:
                 logger.error(f"Workflow prompt execution failed: {e}")
                 ai_resp = f"Error during AI step execution: {str(e)}"
@@ -648,21 +692,6 @@ def start_run(
     return WorkflowRunOut.model_validate(run)
 
 
-@router.get("/runs", response_model=list[WorkflowRunOut])
-def list_runs(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """List all workflow runs for the current user."""
-    runs = (
-        db.query(WorkflowRun)
-        .filter(WorkflowRun.user_id == current_user.id)
-        .order_by(WorkflowRun.created_at.desc())
-        .all()
-    )
-    return [WorkflowRunOut.model_validate(r) for r in runs]
-
-
 @router.get("/{workflow_id}/runs", response_model=list[WorkflowRunOut])
 def list_workflow_runs(
     workflow_id: str,
@@ -680,19 +709,3 @@ def list_workflow_runs(
         .all()
     )
     return [WorkflowRunOut.model_validate(r) for r in runs]
-
-
-@router.get("/runs/{run_id}", response_model=WorkflowRunOut)
-def get_run(
-    run_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """Get a specific workflow run."""
-    run = db.query(WorkflowRun).filter(
-        WorkflowRun.id == run_id,
-        WorkflowRun.user_id == current_user.id,
-    ).first()
-    if not run:
-        raise HTTPException(status_code=404, detail="Run not found")
-    return WorkflowRunOut.model_validate(run)
