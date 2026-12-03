@@ -1,3 +1,23 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #f5f1eb;
+  --color-foreground: #1c1917;
+  --color-primary: #3c2a1e;
+  --color-primary-foreground: #faf7f2;
+  --color-secondary: #ebe4d8;
+  --color-secondary-foreground: #1c1917;
+  --color-muted: #ede7dc;
+  --color-muted-foreground: #66615b;
+  --color-accent: #e8dfd1;
+  --color-accent-foreground: #1c1917;
+  --color-destructive: #c0392b;
+  --color-destructive-foreground: #ffffff;
+  --color-border: rgba(60, 42, 30, 0.14);
+  --color-input: rgba(60, 42, 30, 0.18);
+  --color-ring: #3c2a1e;
+}
+
 @font-face {
   font-family: 'Nevrada';
   src: url('./fonts/Nevrada.ttf') format('truetype');

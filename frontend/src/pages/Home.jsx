@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import AuthModal from "../components/AuthModal";
 import "./Home.css";
@@ -10,6 +10,7 @@ import "./Home.css";
 export default function Home() {
   const { isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [navScrolled, setNavScrolled] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState("login");
@@ -34,6 +35,15 @@ export default function Home() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth" });
+      }
+    }
+  }, [location.hash]);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -69,7 +79,7 @@ export default function Home() {
           <a href="#hero" className="nav-link active">Home</a>
           <a href="#features" className="nav-link">Features</a>
           <a href="#services" className="nav-link">About</a>
-          <a href="#contact" className="nav-link">Contact</a>
+          <Link to="/contact" className="nav-link">Contact</Link>
         </div>
         <div className="nav-actions" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {isAuthenticated ? (
@@ -289,7 +299,7 @@ export default function Home() {
         <div className="contact-cta-inner reveal" ref={addRevealRef}>
           <h2>Need Legal Assistance?</h2>
           <div className="contact-row">
-            <Link to="/assistant" className="contact-pill">
+            <Link to="/contact" className="contact-pill">
               <svg className="contact-pill-bg" viewBox="0 0 140 44" preserveAspectRatio="none">
                 <path d="M 0 0 L 140 0 L 132 22 L 140 44 L 0 44 L 8 22 Z" fill="transparent" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.4" />
               </svg>
@@ -313,7 +323,7 @@ export default function Home() {
           <a href="#hero" className="footer-link">Home</a>
           <a href="#features" className="footer-link">Features</a>
           <a href="#services" className="footer-link">About</a>
-          <a href="#contact" className="footer-link">Contact</a>
+          <Link to="/contact" className="footer-link">Contact</Link>
         </div>
         <span className="footer-copy">
           © {new Date().getFullYear()} SpecterAI. All rights reserved.

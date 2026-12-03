@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom
 import { useAuth } from "./context/AuthContext";
 import Sidebar from "./components/Sidebar";
 import Home from "./pages/Home";
+import Contact from "./pages/Contact";
 import Assistant from "./pages/Assistant";
 import Vault from "./pages/Vault";
 import VaultProject from "./pages/VaultProject";
@@ -35,8 +36,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Landing page — no sidebar */}
+        {/* Public landing & contact pages — no sidebar */}
         <Route path="/" element={<Home />} />
+        <Route path="/contact" element={<Contact />} />
 
         {/* App shell — protected, needs auth */}
         <Route element={<ProtectedRoute />}>
