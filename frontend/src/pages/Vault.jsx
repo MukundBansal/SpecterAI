@@ -1,23 +1,63 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { vaultApi } from "../api/client";
+import { FrostedFolderLookbook } from "@/components/ui/frosted-folder-lookbook";
 
-const CAT_COLORS = {
-  "Financial Statement": "#c0392b",
-  "Corporate Governance": "#d4a96a",
-  "Employment": "#2980b9",
-  "Contracts": "#27ae60",
-  "Regulatory": "#8e44ad",
-  "Compliance": "#e67e22",
-  "Litigation": "#c0392b",
-  "IP": "#16a085",
-  "Tax": "#7f8c8d",
-  "Other": "#95a5a6",
-};
+const STARTER_MATTERS = [
+  {
+    code: "Template 01",
+    title: "MSA & Vendor Contracts",
+    detail: "Click to create project",
+    badge: "Contracts",
+    previewLines: [
+      "Master Services Agreement",
+      "Data Processing Addendum",
+      "Indemnity & Liability Caps",
+      "Termination & SLA Schedule",
+    ],
+  },
+  {
+    code: "Template 02",
+    title: "Corporate & Cap Table",
+    detail: "Click to create project",
+    badge: "Governance",
+    previewLines: [
+      "Shareholders' Agreement",
+      "Board & EGM Resolutions",
+      "ROC Compliance Filings",
+      "Articles of Association",
+    ],
+  },
+  {
+    code: "Template 03",
+    title: "Employment & ESOPs",
+    detail: "Click to create project",
+    badge: "Employment",
+    previewLines: [
+      "Executive Employment Deed",
+      "ESOP Plan & Grant Letters",
+      "IP Assignment & NDA",
+      "Non-Solicit Covenants",
+    ],
+  },
+  {
+    code: "Template 04",
+    title: "Regulatory Filings",
+    detail: "Click to create project",
+    badge: "Regulatory",
+    previewLines: [
+      "DPDP Act Consent Notice",
+      "FEMA / RBI Reporting",
+      "GST & Tax Assessments",
+      "Sectoral License Dossier",
+    ],
+  },
+];
 
 export default function Vault() {
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
+  const [allDocs, setAllDocs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
@@ -27,13 +67,20 @@ export default function Vault() {
 
   const loadProjects = () => {
     setLoading(true);
-    vaultApi.listProjects()
-      .then(setProjects)
-      .catch(() => setProjects([]))
+    Promise.all([
+      vaultApi.listProjects().catch(() => []),
+      vaultApi.listAllDocuments().catch(() => []),
+    ])
+      .then(([projData, docData]) => {
+        setProjects(projData || []);
+        setAllDocs(docData || []);
+      })
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { loadProjects(); }, []);
+  useEffect(() => {
+    loadProjects();
+  }, []);
 
   const createProject = async () => {
     if (!newName.trim()) return;
@@ -57,10 +104,40 @@ export default function Vault() {
     try {
       await vaultApi.deleteProject(id);
       setProjects((prev) => prev.filter((p) => p.id !== id));
+      setAllDocs((prev) => prev.filter((d) => d.project_id !== id));
     } catch (err) {
       setError(err.message || "Failed to delete project");
     }
   };
+
+  const folderSheets = useMemo(() => {
+    if (projects.length === 0) {
+      return STARTER_MATTERS.map((tpl) => ({
+        ...tpl,
+        onClick: () => {
+          setNewName(tpl.title);
+          setShowCreate(true);
+        },
+      }));
+    }
+
+    return projects.slice(0, 4).map((p, idx) => {
+      const projectDocs = allDocs.filter((d) => d.project_id === p.id);
+      const firstTag = projectDocs.find((d) => d.doc_type_tag)?.doc_type_tag;
+      const count = p.file_count ?? projectDocs.length;
+      return {
+        code: `Matter 0${idx + 1}`,
+        title: p.name,
+        detail: `${count} file${count === 1 ? "" : "s"} · ${p.type || "private"}`,
+        badge: firstTag || p.type || "Vault",
+        previewLines:
+          projectDocs.length > 0
+            ? projectDocs.slice(0, 4).map((d) => d.filename)
+            : ["No files uploaded yet", "Click to open project"],
+        onClick: () => navigate(`/vault/${p.id}`),
+      };
+    });
+  }, [projects, allDocs, navigate]);
 
   const filtered = projects.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase())
@@ -72,24 +149,57 @@ export default function Vault() {
       <div className="vault-header">
         <div className="vault-header-left">
           <h1 className="page-title">Vault</h1>
-          <span className="vault-file-count">{projects.length} project{projects.length !== 1 ? "s" : ""}</span>
+          <span className="vault-file-count">
+            {projects.length} project{projects.length !== 1 ? "s" : ""}
+          </span>
         </div>
         <div className="page-actions">
           <button className="btn btn-sm btn-primary" onClick={() => setShowCreate(true)}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
             New Project
           </button>
         </div>
       </div>
 
+      {/* Interactive Frosted Vault Dossier */}
+      <div className="rounded-2xl overflow-hidden shadow-[0_14px_40px_rgba(28,25,23,0.12)] border border-[rgba(60,42,30,0.12)] mb-7">
+        <FrostedFolderLookbook
+          title="Vault"
+          subtitle={
+            projects.length > 0
+              ? `${projects.length} active legal project${projects.length === 1 ? "" : "s"}`
+              : "Confidential Legal Archive"
+          }
+          line={`SpecterAI · ${allDocs.length} indexed document${allDocs.length === 1 ? "" : "s"}`}
+          footer="Privileged & Encrypted"
+          wordmark="Specter"
+          sheets={folderSheets}
+          openLabel="Open vault dossier"
+          closeLabel="Close vault dossier"
+          height="460px"
+        />
+      </div>
+
       {/* Create project modal */}
       {showCreate && (
-        <div style={{
-          position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)",
-          display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000,
-        }}>
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.3)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+          }}
+        >
           <div className="card" style={{ width: 360, padding: 24 }}>
-            <h3 style={{ margin: "0 0 16px", fontFamily: "var(--font-display)", fontSize: 16 }}>New Project</h3>
+            <h3 style={{ margin: "0 0 16px", fontFamily: "var(--font-display)", fontSize: 16 }}>
+              New Project
+            </h3>
             <input
               className="input"
               style={{ width: "100%", marginBottom: 12 }}
@@ -101,8 +211,20 @@ export default function Vault() {
             />
             {error && <p style={{ color: "#c0392b", fontSize: 12, marginBottom: 8 }}>{error}</p>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button className="btn btn-sm" onClick={() => { setShowCreate(false); setError(null); }}>Cancel</button>
-              <button className="btn btn-sm btn-primary" onClick={createProject} disabled={creating || !newName.trim()}>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setShowCreate(false);
+                  setError(null);
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={createProject}
+                disabled={creating || !newName.trim()}
+              >
                 {creating ? "Creating…" : "Create"}
               </button>
             </div>
@@ -110,21 +232,35 @@ export default function Vault() {
         </div>
       )}
 
-      {/* Search */}
+      {/* Search & Table */}
       <div className="vault-files-section">
         <div className="vault-files-header">
-          <h2 style={{ fontFamily: "var(--font-body)", fontSize: 15, fontWeight: 600, margin: 0 }}>Projects</h2>
+          <h2 style={{ fontFamily: "var(--font-body)", fontSize: 15, fontWeight: 600, margin: 0 }}>
+            Projects
+          </h2>
           <div className="vault-files-meta">
             <div className="vault-search-wrap">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-              <input className="vault-search-input" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                className="vault-search-input"
+                placeholder="Search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
-            <button className="btn btn-sm" onClick={loadProjects}>⟳ Refresh</button>
+            <button className="btn btn-sm" onClick={loadProjects}>
+              ⟳ Refresh
+            </button>
           </div>
         </div>
 
         {loading ? (
-          <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0" }}>Loading projects…</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0" }}>
+            Loading projects…
+          </div>
         ) : filtered.length === 0 ? (
           <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0", textAlign: "center" }}>
             {projects.length === 0
