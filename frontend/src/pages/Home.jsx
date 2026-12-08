@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import AuthModal from "../components/AuthModal";
 import "./Home.css";
 
 
@@ -12,23 +11,7 @@ export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const [navScrolled, setNavScrolled] = useState(false);
-  const [showAuth, setShowAuth] = useState(false);
-  const [authMode, setAuthMode] = useState("login");
   const revealRefs = useRef([]);
-
-  const handleOpenAuth = (mode = "login") => {
-    setAuthMode(mode);
-    setShowAuth(true);
-  };
-
-  const handleAuthClose = () => {
-    setShowAuth(false);
-  };
-
-  const handleAuthSuccess = () => {
-    setShowAuth(false);
-    navigate("/assistant");
-  };
 
   useEffect(() => {
     const onScroll = () => setNavScrolled(window.scrollY > 40);
@@ -71,7 +54,6 @@ export default function Home() {
 
   return (
     <div className="landing">
-      {showAuth && <AuthModal onClose={handleAuthClose} onSuccess={handleAuthSuccess} initialMode={authMode} />}
       {/* ---- NAVBAR ---- */}
       <nav className={`landing-nav${navScrolled ? " scrolled" : ""}`}>
         <Link to="/" className="nav-logo">SpecterAI</Link>
@@ -93,10 +75,10 @@ export default function Home() {
             </>
           ) : (
             <>
-              <button className="nav-secondary-btn" onClick={() => handleOpenAuth("login")}>
+              <button className="nav-secondary-btn" onClick={() => navigate("/login")}>
                 Log In
               </button>
-              <button className="nav-cta-pill" onClick={() => handleOpenAuth("register")}>
+              <button className="nav-cta-pill" onClick={() => navigate("/signup")}>
                 Get Started
               </button>
             </>

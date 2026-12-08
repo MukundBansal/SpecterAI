@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import AuthModal from "../components/AuthModal";
 import ContactWithGlobe from "@/components/ui/contact-with-globe";
 import "./Home.css";
 
@@ -9,8 +8,6 @@ export default function Contact() {
   const { isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [navScrolled, setNavScrolled] = useState(false);
-  const [showAuth, setShowAuth] = useState(false);
-  const [authMode, setAuthMode] = useState("login");
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -19,25 +16,8 @@ export default function Contact() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const handleOpenAuth = (mode = "login") => {
-    setAuthMode(mode);
-    setShowAuth(true);
-  };
-
-  const handleAuthSuccess = () => {
-    setShowAuth(false);
-    navigate("/assistant");
-  };
-
   return (
     <div className="landing min-h-screen flex flex-col">
-      {showAuth && (
-        <AuthModal
-          onClose={() => setShowAuth(false)}
-          onSuccess={handleAuthSuccess}
-          initialMode={authMode}
-        />
-      )}
 
       {/* ---- NAVBAR ---- */}
       <nav className={`landing-nav${navScrolled ? " scrolled" : ""}`}>
@@ -82,13 +62,13 @@ export default function Contact() {
             <>
               <button
                 className="nav-secondary-btn"
-                onClick={() => handleOpenAuth("login")}
+                onClick={() => navigate("/login")}
               >
                 Log In
               </button>
               <button
                 className="nav-cta-pill"
-                onClick={() => handleOpenAuth("register")}
+                onClick={() => navigate("/signup")}
               >
                 Get Started
               </button>
