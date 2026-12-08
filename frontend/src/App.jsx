@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from "rea
 import { useAuth } from "./context/AuthContext";
 import Sidebar from "./components/Sidebar";
 import Home from "./pages/Home";
+import Features from "./pages/Features";
 import Contact from "./pages/Contact";
 import Login from "./pages/Login";
 import Assistant from "./pages/Assistant";
@@ -40,8 +41,10 @@ export default function App() {
       <Routes>
         {/* Public landing, auth & contact pages — no sidebar */}
         <Route path="/" element={<Home />} />
+        <Route path="/features" element={<Features />} />
         <Route path="/login" element={<Login initialMode="login" />} />
         <Route path="/signup" element={<Login initialMode="register" />} />
+
         <Route path="/contact" element={<Contact />} />
 
         {/* App shell — protected, needs auth */}

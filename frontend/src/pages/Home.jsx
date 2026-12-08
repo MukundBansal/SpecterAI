@@ -59,7 +59,7 @@ export default function Home() {
         <Link to="/" className="nav-logo">SpecterAI</Link>
         <div className="nav-links">
           <a href="#hero" className="nav-link active">Home</a>
-          <a href="#features" className="nav-link">Features</a>
+          <Link to="/features" className="nav-link">Features</Link>
           <a href="#services" className="nav-link">About</a>
           <Link to="/contact" className="nav-link">Contact</Link>
         </div>
@@ -303,7 +303,7 @@ export default function Home() {
         <span className="footer-logo">SpecterAI</span>
         <div className="footer-links">
           <a href="#hero" className="footer-link">Home</a>
-          <a href="#features" className="footer-link">Features</a>
+          <Link to="/features" className="footer-link">Features</Link>
           <a href="#services" className="footer-link">About</a>
           <Link to="/contact" className="footer-link">Contact</Link>
         </div>

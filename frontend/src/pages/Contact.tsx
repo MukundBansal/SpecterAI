@@ -28,7 +28,7 @@ export default function Contact() {
           <Link to="/" className="nav-link">
             Home
           </Link>
-          <Link to="/#features" className="nav-link">
+          <Link to="/features" className="nav-link">
             Features
           </Link>
           <Link to="/#services" className="nav-link">
@@ -89,7 +89,7 @@ export default function Contact() {
           <Link to="/" className="footer-link">
             Home
           </Link>
-          <Link to="/#features" className="footer-link">
+          <Link to="/features" className="footer-link">
             Features
           </Link>
           <Link to="/#services" className="footer-link">
