@@ -282,7 +282,7 @@ export default function Features() {
           <Link to="/features" className="nav-link active">
             Features
           </Link>
-          <Link to="/#services" className="nav-link">
+          <Link to="/about" className="nav-link">
             About
           </Link>
           <Link to="/contact" className="nav-link">
@@ -607,7 +607,7 @@ export default function Features() {
           <Link to="/features" className="footer-link">
             Features
           </Link>
-          <Link to="/#services" className="footer-link">
+          <Link to="/about" className="footer-link">
             About
           </Link>
           <Link to="/contact" className="footer-link">

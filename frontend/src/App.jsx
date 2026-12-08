@@ -3,6 +3,7 @@ import { useAuth } from "./context/AuthContext";
 import Sidebar from "./components/Sidebar";
 import Home from "./pages/Home";
 import Features from "./pages/Features";
+import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Login from "./pages/Login";
 import Assistant from "./pages/Assistant";
@@ -42,6 +43,7 @@ export default function App() {
         {/* Public landing, auth & contact pages — no sidebar */}
         <Route path="/" element={<Home />} />
         <Route path="/features" element={<Features />} />
+        <Route path="/about" element={<About />} />
         <Route path="/login" element={<Login initialMode="login" />} />
         <Route path="/signup" element={<Login initialMode="register" />} />
 

@@ -60,7 +60,7 @@ export default function Home() {
         <div className="nav-links">
           <a href="#hero" className="nav-link active">Home</a>
           <Link to="/features" className="nav-link">Features</Link>
-          <a href="#services" className="nav-link">About</a>
+          <Link to="/about" className="nav-link">About</Link>
           <Link to="/contact" className="nav-link">Contact</Link>
         </div>
         <div className="nav-actions" style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -304,7 +304,7 @@ export default function Home() {
         <div className="footer-links">
           <a href="#hero" className="footer-link">Home</a>
           <Link to="/features" className="footer-link">Features</Link>
-          <a href="#services" className="footer-link">About</a>
+          <Link to="/about" className="footer-link">About</Link>
           <Link to="/contact" className="footer-link">Contact</Link>
         </div>
         <span className="footer-copy">
