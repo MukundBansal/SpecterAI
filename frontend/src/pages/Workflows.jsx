@@ -385,7 +385,7 @@ function WorkflowReportView({ content }) {
 }
 
 export default function Workflows() {
-  const { dict } = useLanguage();
+  const { lang, dict } = useLanguage();
   const [workflows, setWorkflows] = useState([]);
   const [runs, setRuns] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -468,6 +468,7 @@ export default function Workflows() {
       const run = await workflowsApi.startRun(activeWorkflow.id, {
         focus: runnerFocus,
         matter_input: runnerContext,
+        language: lang,
       });
       setActiveRunResult(run);
       await load();

@@ -623,6 +623,12 @@ def start_run(
                     "- When presenting tables or clause matrices, maintain clean markdown table structure with headers.\n"
                     "- Deliver authoritative, rigorous, and actionable legal analysis under Indian statutory law."
                 )
+                if user_inputs.get("language") == "hi":
+                    workflow_system_prompt += (
+                        "\n\nLANGUAGE REQUIREMENT (HINDI):\n"
+                        "- Write the entire workflow report, headings, table cells, and recommendations in clear, formal Hindi (Devanagari script), "
+                        "preserving official Indian Act/section references alongside Hindi where helpful."
+                    )
                 ai_resp = llm_service.chat_completion(
                     messages=[
                         {"role": "system", "content": workflow_system_prompt},

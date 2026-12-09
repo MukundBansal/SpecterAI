@@ -326,11 +326,14 @@ def send_message(
     step_log.append({"done": True, "text": f"Grounded context across {len(context_chunks)} source chunk(s)"})
     step_log.append({"done": True, "text": "Generating legal response with LLM"})
 
+    req_lang = "hi" if getattr(body, "language", "en") == "hi" else "en"
+
     try:
         result = llm_service.answer_legal_query(
             query=clean_query,
             context_chunks=context_chunks,
             chat_history=chat_history,
+            language=req_lang,
         )
         ai_content = result["answer"]
         step_log.append({"done": True, "text": "Response generated"})
@@ -339,14 +342,20 @@ def send_message(
         err_str = str(e).lower()
         if "429" in err_str or "rate_limit" in err_str or "otpm" in err_str:
             ai_content = (
-                "⚠️ **Rate Limit Reached (Groq Free Tier)**\n\n"
+                "⚠️ **दर सीमा समाप्त (Groq Free Tier)**\n\n"
+                "Groq API फ्री टियर की प्रति मिनट टोकन सीमा अस्थायी रूप से पूरी हो गई है।\n\n"
+                "**क्या करें:** कृपया लगभग 15–20 सेकंड प्रतीक्षा करें और पुनः पूछें।"
+                if req_lang == "hi"
+                else "⚠️ **Rate Limit Reached (Groq Free Tier)**\n\n"
                 "The Groq API free tier has an Output Token Per Minute (OTPM) limit of 1,000 tokens. "
                 "Because recent answers were comprehensive, the per-minute quota was temporarily reached.\n\n"
                 "**What to do:** Please wait approximately 15–20 seconds and ask again."
             )
         else:
             ai_content = (
-                "I apologize, but I'm currently unable to process your request. "
+                "क्षमा करें, मैं अभी आपका अनुरोध संसाधित करने में असमर्थ हूँ। कृपया कुछ क्षण बाद पुनः प्रयास करें।"
+                if req_lang == "hi"
+                else "I apologize, but I'm currently unable to process your request. "
                 "Please try again in a moment."
             )
         step_log.append({"done": False, "text": f"LLM error: {str(e)}"})

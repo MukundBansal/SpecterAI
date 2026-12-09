@@ -223,22 +223,34 @@ def answer_legal_query(
     query: str,
     context_chunks: list[str],
     chat_history: Optional[list[dict]] = None,
+    language: str = "en",
 ) -> dict:
     """
     RAG-powered legal Q&A fine-tuned for high-grade legal intelligence and corporate advisory.
     Strictly declines non-legal/coding queries and returns polished, authoritative legal advice
     without AI artifacts or raw hashtags.
     """
+    lang = "hi" if language == "hi" else "en"
+
     # Scope Check: strictly refuse software coding and general non-legal prompts
     if is_coding_or_non_legal_query(query):
-        refusal = (
-            "I am SpecterAI, an AI Legal Intelligence Counsel and Regulatory Research platform "
-            "dedicated strictly to Indian corporate law, contract due diligence, regulatory compliance, "
-            "and legal dispute strategy.\n\n"
-            "I do not write computer programming code, software scripts, or provide non-legal technical solutions.\n\n"
-            "Please let me know how I can assist you with Indian statutory frameworks, contract review, "
-            "compliance filings (MCA, SEBI, RBI, GST), or procedural legal defense."
-        )
+        if lang == "hi":
+            refusal = (
+                "मैं SpecterAI हूँ — एक AI विधिक बुद्धिमत्ता एवं नियामक अनुसंधान प्लेटफ़ॉर्म जो केवल "
+                "भारतीय कॉर्पोरेट विधि, अनुबंध समीक्षा, नियामक अनुपालन और विधिक रणनीति के लिए समर्पित है।\n\n"
+                "मैं कंप्यूटर प्रोग्रामिंग कोड, सॉफ़्टवेयर स्क्रिप्ट या गैर-विधिक तकनीकी समाधान प्रदान नहीं करता।\n\n"
+                "कृपया बताएं कि मैं भारतीय अधिनियमों, अनुबंध समीक्षा, अनुपालन फाइलिंग (MCA, SEBI, RBI, GST) "
+                "या विधिक बचाव प्रक्रिया में आपकी कैसे सहायता कर सकता हूँ।"
+            )
+        else:
+            refusal = (
+                "I am SpecterAI, an AI Legal Intelligence Counsel and Regulatory Research platform "
+                "dedicated strictly to Indian corporate law, contract due diligence, regulatory compliance, "
+                "and legal dispute strategy.\n\n"
+                "I do not write computer programming code, software scripts, or provide non-legal technical solutions.\n\n"
+                "Please let me know how I can assist you with Indian statutory frameworks, contract review, "
+                "compliance filings (MCA, SEBI, RBI, GST), or procedural legal defense."
+            )
         return {
             "answer": refusal,
             "sources_used": 0,
@@ -277,6 +289,14 @@ def answer_legal_query(
         "- COMPLETION & INTEGRITY: Complete your entire analysis thoroughly. Do NOT stop abruptly or leave unfinished sentences or blank bullets. Complete all 5 sections cleanly.\n"
         "- Maintain an authoritative, protective, and objective legal tone throughout."
     )
+
+    if lang == "hi":
+        system_prompt += (
+            "\n\nLANGUAGE REQUIREMENT (HINDI):\n"
+            "- Write the entire response, headings, and bullet points in clear, formal Hindi (Devanagari script).\n"
+            "- You may keep official Indian Act names, section numbers, and legal Latin/English terms in parentheses "
+            "alongside Hindi (e.g., 'कंपनी अधिनियम, 2013 की धारा 166 (Section 166, Companies Act 2013)') for precision."
+        )
 
     messages = [{"role": "system", "content": system_prompt}]
 

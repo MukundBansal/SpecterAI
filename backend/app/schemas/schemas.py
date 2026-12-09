@@ -152,6 +152,7 @@ class ChatMessageCreate(BaseModel):
     content: str
     vault_project_id: Optional[str] = None
     vault_scope_name: Optional[str] = None
+    language: Optional[str] = "en"
 
 
 class ChatMessageOut(BaseModel):
