@@ -5,7 +5,7 @@ MongoDB-backed (replaces SQLAlchemy).
 import logging
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pymongo.database import Database
 
 from app.core.auth import get_current_user
@@ -381,3 +381,26 @@ def send_message(
     db[USAGE_EVENTS].insert_one(event)
 
     return ChatMessageOut(**to_schema(ai_msg))
+
+
+@router.post("/transcribe")
+async def transcribe_speech(
+    file: UploadFile = File(...),
+    language: str = Form("en"),
+    current_user: dict = Depends(get_current_user),
+):
+    """Transcribe uploaded audio into text (English or Hindi) using Groq Whisper."""
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Empty audio recording")
+    try:
+        text = llm_service.transcribe_audio(
+            audio_bytes=audio_bytes,
+            filename=file.filename or "recording.webm",
+            content_type=file.content_type or "audio/webm",
+            language=language,
+        )
+        return {"text": text}
+    except Exception as e:
+        logger.error(f"Audio transcription failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")

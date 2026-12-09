@@ -788,6 +788,18 @@ export const translations = {
       title: "Shared Space",
       desc: "Lightweight multi-user workspace view.",
     },
+
+    // Speech to text
+    speech: {
+      start: "Voice dictation",
+      stop: "Stop dictation",
+      listening: "Listening… speak now",
+      transcribing: "Transcribing audio…",
+      micDenied: "Microphone access was denied. Please allow microphone permissions.",
+      noSpeech: "No speech detected. Please try again.",
+      unsupported: "Voice dictation is not supported in this browser.",
+      failed: "Could not transcribe audio. Please try again.",
+    },
   },
 
   hi: {
@@ -1560,6 +1572,17 @@ export const translations = {
     space: {
       title: "साझा स्पेस",
       desc: "हल्का बहु-उपयोगकर्ता वर्कस्पेस दृश्य।",
+    },
+
+    speech: {
+      start: "बोलकर लिखें",
+      stop: "डिक्टेशन रोकें",
+      listening: "सुन रहा है… बोलिए",
+      transcribing: "ऑडियो बदला जा रहा है…",
+      micDenied: "माइक्रोफ़ोन की अनुमति अस्वीकृत है। कृपया ब्राउज़र में अनुमति दें।",
+      noSpeech: "कोई आवाज़ नहीं मिली। कृपया पुनः प्रयास करें।",
+      unsupported: "इस ब्राउज़र में वॉइस डिक्टेशन समर्थित नहीं है।",
+      failed: "ऑडियो ट्रांसक्राइब नहीं हो सका। कृपया पुनः प्रयास करें।",
     },
   },
 } as const;

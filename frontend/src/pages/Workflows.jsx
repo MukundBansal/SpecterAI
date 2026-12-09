@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { workflowsApi } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
+import { useSpeechToText } from "../hooks/useSpeechToText";
+import SpeechMicButton from "../components/SpeechMicButton";
 import "./Workflows.css";
 
 // Built-in workflow templates with rich defaults for Indian legal practice
@@ -401,6 +403,18 @@ export default function Workflows() {
   const [activeRunResult, setActiveRunResult] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  const {
+    isListening,
+    isTranscribing,
+    interimText,
+    speechError,
+    clearSpeechError,
+    toggleListening,
+    stopListening,
+  } = useSpeechToText((spoken) => {
+    setRunnerContext((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+  });
+
   const load = async () => {
     setLoading(true);
     try {
@@ -461,6 +475,8 @@ export default function Workflows() {
 
   const executeRun = async () => {
     if (!activeWorkflow || isRunning) return;
+    if (isListening) stopListening();
+    clearSpeechError();
     setIsRunning(true);
     setError(null);
 
@@ -786,10 +802,37 @@ export default function Workflows() {
                   </div>
 
                   <div>
-                    <label className="workflow-input-label">{dict.workflows.matterContext}</label>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <label className="workflow-input-label" style={{ marginBottom: 0 }}>{dict.workflows.matterContext}</label>
+                      <SpeechMicButton
+                        size="sm"
+                        isListening={isListening}
+                        isTranscribing={isTranscribing}
+                        onClick={toggleListening}
+                        disabled={isRunning}
+                      />
+                    </div>
                     <div className="workflow-input-desc">
                       {dict.workflows.matterDesc}
                     </div>
+                    {(isListening || isTranscribing || speechError) && (
+                      <div
+                        style={{
+                          marginBottom: 8,
+                          padding: "5px 10px",
+                          borderRadius: 6,
+                          fontSize: 12,
+                          background: speechError ? "rgba(192, 57, 43, 0.08)" : "rgba(60, 42, 30, 0.06)",
+                          color: speechError ? "#c0392b" : "var(--accent)",
+                        }}
+                      >
+                        {speechError
+                          ? speechError
+                          : isTranscribing
+                          ? dict.speech.transcribing
+                          : interimText || dict.speech.listening}
+                      </div>
+                    )}
                     <textarea
                       className="workflow-textarea"
                       value={runnerContext}

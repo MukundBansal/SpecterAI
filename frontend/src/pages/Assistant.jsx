@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { chatApi, vaultApi, knowledgeApi } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
+import { useSpeechToText } from "../hooks/useSpeechToText";
+import SpeechMicButton from "../components/SpeechMicButton";
 import "./Assistant.css";
 
 const QUICK_LEGAL_PROMPTS = [
@@ -88,6 +90,19 @@ export default function Assistant() {
   const abortControllerRef = useRef(null);
   const skipThreadFetchRef = useRef(false);
 
+  const {
+    isListening,
+    isTranscribing,
+    interimText,
+    speechError,
+    clearSpeechError,
+    toggleListening,
+    stopListening,
+  } = useSpeechToText((spoken) => {
+    setInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+    textareaRef.current?.focus();
+  });
+
   const handleStop = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -152,6 +167,8 @@ export default function Assistant() {
   const sendMessage = async (text) => {
     const rawContent = text || input.trim();
     if (!rawContent || sending) return;
+    if (isListening) stopListening();
+    clearSpeechError();
 
     // Build query with linked vault context if active
     const backendContent = linkedVault
@@ -1098,6 +1115,42 @@ const LegalResponseView = ({ content }) => {
             </div>
           )}
 
+          {/* Live Speech-to-Text status / interim preview */}
+          {(isListening || isTranscribing || speechError) && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                padding: "4px 10px",
+                borderRadius: 8,
+                fontSize: 12,
+                background: speechError
+                  ? "rgba(192, 57, 43, 0.08)"
+                  : "rgba(60, 42, 30, 0.06)",
+                color: speechError ? "#c0392b" : "var(--accent)",
+              }}
+            >
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {speechError
+                  ? speechError
+                  : isTranscribing
+                  ? dict.speech.transcribing
+                  : interimText || dict.speech.listening}
+              </span>
+              {speechError && (
+                <button
+                  type="button"
+                  onClick={clearSpeechError}
+                  style={{ border: "none", background: "none", color: "inherit", cursor: "pointer", fontSize: 12 }}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Middle Row: Multi-line Textarea */}
           <textarea
             ref={textareaRef}
@@ -1208,6 +1261,13 @@ const LegalResponseView = ({ content }) => {
                       <line x1="17" y1="16" x2="23" y2="16" />
                     </svg>
                   </button>
+
+                  <SpeechMicButton
+                    isListening={isListening}
+                    isTranscribing={isTranscribing}
+                    onClick={toggleListening}
+                    disabled={sending}
+                  />
 
                   <button
                     type="button"

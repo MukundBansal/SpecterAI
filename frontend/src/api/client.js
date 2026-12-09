@@ -209,6 +209,27 @@ export const chatApi = {
       },
       signal
     ),
+  transcribe: async (audioBlob, language = "en") => {
+    const formData = new FormData();
+    const ext = audioBlob.type?.includes("mp4") ? "mp4" : audioBlob.type?.includes("ogg") ? "ogg" : "webm";
+    formData.append("file", audioBlob, `dictation.${ext}`);
+    formData.append("language", language === "hi" ? "hi" : "en");
+    const res = await fetch(`${BASE_URL}/api/chat/transcribe`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: formData,
+    });
+    if (res.status === 401) {
+      clearToken();
+      window.location.href = "/";
+      throw new Error("Session expired");
+    }
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.detail || `Transcribe failed: ${res.status}`);
+    }
+    return res.json();
+  },
 };
 
 // ---------- Workflows API ----------

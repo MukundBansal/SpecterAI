@@ -376,3 +376,26 @@ def extract_cell_value(document_text: str, extraction_query: str) -> str:
         max_tokens=200,
     )
     return result.strip()
+
+
+def transcribe_audio(
+    audio_bytes: bytes,
+    filename: str = "recording.webm",
+    content_type: str = "audio/webm",
+    language: str = "en",
+) -> str:
+    """Transcribe spoken audio using Groq Whisper (supports English and Hindi)."""
+    client = _get_client()
+    if client is None:
+        raise RuntimeError("Groq API key not configured for audio transcription")
+
+    lang = "hi" if language == "hi" else "en"
+    resp = client.audio.transcriptions.create(
+        model="whisper-large-v3-turbo",
+        file=(filename, audio_bytes, content_type),
+        language=lang,
+    )
+    text = getattr(resp, "text", None)
+    if text is None and isinstance(resp, dict):
+        text = resp.get("text", "")
+    return (text or "").strip()
