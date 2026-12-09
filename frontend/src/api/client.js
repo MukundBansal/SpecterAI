@@ -71,7 +71,7 @@ export async function apiPost(path, body, signal = null) {
     body: JSON.stringify(body),
     signal,
   });
-  if (res.status === 401) {
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
     clearToken();
     window.location.href = "/";
     throw new Error("Session expired");
