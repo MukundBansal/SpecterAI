@@ -55,6 +55,7 @@ def startup():
     logger.info(f"MongoDB: {settings.mongodb_url} / db={settings.mongodb_db}")
     logger.info(f"Qdrant: {'configured' if settings.has_qdrant else 'not configured (vector features disabled)'}")
     logger.info(f"Groq LLM: {'configured' if settings.has_groq else 'not configured (mock responses enabled)'}")
+    logger.info(f"Firebase Auth: {'configured' if settings.has_firebase else 'not configured'}")
 
     db = get_db()
 
@@ -88,6 +89,7 @@ def health():
         "database": "mongodb",
         "qdrant": settings.has_qdrant,
         "llm": settings.has_groq,
+        "firebase": settings.has_firebase,
     }
 
 

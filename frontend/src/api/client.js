@@ -3,6 +3,8 @@
  * Includes JWT auth token management and typed API methods.
  */
 
+import { signOutFirebase } from "../lib/firebase";
+
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 // ---------- Token management ----------
@@ -152,11 +154,22 @@ export async function login(email, password) {
   return data;
 }
 
+export async function loginWithFirebase(idToken, workspaceName = "My Workspace") {
+  const data = await apiPost("/api/auth/firebase", {
+    id_token: idToken,
+    workspace_name: workspaceName,
+  });
+  setToken(data.access_token);
+  setUser(data.user);
+  return data;
+}
+
 export async function getMe() {
   return apiGet("/api/auth/me");
 }
 
 export function logout() {
+  signOutFirebase().catch(() => {});
   clearToken();
   window.location.href = "/";
 }

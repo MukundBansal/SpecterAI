@@ -2,6 +2,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Lock, Mail, User, Briefcase } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isFirebaseConfigured } from "@/lib/firebase";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import LanguageSwitcher from "../components/LanguageSwitcher";
@@ -14,6 +15,7 @@ interface AuthContextValue {
     name: string,
     workspaceName: string,
   ) => Promise<unknown>;
+  loginWithGoogle: (workspaceName?: string) => Promise<unknown>;
   isAuthenticated: boolean;
   loading: boolean;
 }
@@ -24,7 +26,7 @@ interface LoginProps {
 }
 
 export default function Login({ initialMode = "login", className }: LoginProps) {
-  const { login, register, isAuthenticated, loading: authLoading } =
+  const { login, register, loginWithGoogle, isAuthenticated, loading: authLoading } =
     useAuth() as AuthContextValue;
   const { dict } = useLanguage();
   const navigate = useNavigate();
@@ -40,6 +42,7 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const redirectTo =
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ||
@@ -77,9 +80,29 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
     }
   };
 
-  const handleGoogleClick = () => {
+  const handleGoogleClick = async () => {
     setError("");
-    setNotice(dict.auth.googleNotice);
+    setNotice("");
+    if (!isFirebaseConfigured) {
+      setNotice(dict.auth.googleNotice);
+      return;
+    }
+    setGoogleLoading(true);
+    try {
+      await loginWithGoogle(workspace.trim() || "My Workspace");
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/cancelled-popup-request"
+      ) {
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Google sign-in failed");
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const handleForgotPassword = () => {
@@ -163,7 +186,8 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
           <button
             type="button"
             onClick={handleGoogleClick}
-            className="w-full mt-7 bg-[#ebe3d5]/65 hover:bg-[#ebe3d5] border border-[#3c2a1e]/15 flex items-center justify-center gap-2.5 h-12 rounded-full transition-colors cursor-pointer text-sm font-medium text-[#1c1917]"
+            disabled={submitting || googleLoading}
+            className="w-full mt-7 bg-[#ebe3d5]/65 hover:bg-[#ebe3d5] border border-[#3c2a1e]/15 flex items-center justify-center gap-2.5 h-12 rounded-full transition-colors cursor-pointer text-sm font-medium text-[#1c1917] disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -183,7 +207,7 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
                 d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
               />
             </svg>
-            <span>{dict.auth.continueGoogle}</span>
+            <span>{googleLoading ? dict.auth.signingIn : dict.auth.continueGoogle}</span>
           </button>
 
           <div className="flex items-center gap-4 w-full my-5">

@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
 
+    # Firebase (optional — set FIREBASE_PROJECT_ID to enable Google Sign-In verification)
+    firebase_project_id: str = ""
+
     # App
     env: str = "development"
     cors_origins: str = "http://localhost:5173"
@@ -41,6 +44,10 @@ class Settings(BaseSettings):
     @property
     def has_groq(self) -> bool:
         return bool(self.groq_api_key) and self.groq_api_key != "your_groq_api_key_here"
+
+    @property
+    def has_firebase(self) -> bool:
+        return bool(self.firebase_project_id) and self.firebase_project_id != "your_firebase_project_id"
 
 
 settings = Settings()

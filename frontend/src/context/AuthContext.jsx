@@ -3,12 +3,14 @@ import {
   getToken,
   getUser,
   login as apiLogin,
+  loginWithFirebase as apiLoginWithFirebase,
   register as apiRegister,
   logout as apiLogout,
   getMe,
   setUser as storeUser,
   isAuthenticated as checkAuth,
 } from "../api/client";
+import { signInWithGoogle } from "../lib/firebase";
 
 const AuthContext = createContext(null);
 
@@ -46,6 +48,13 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const loginWithGoogle = async (workspaceName = "My Workspace") => {
+    const idToken = await signInWithGoogle();
+    const data = await apiLoginWithFirebase(idToken, workspaceName);
+    setUser(data.user);
+    return data;
+  };
+
   const logout = () => {
     apiLogout();
     setUser(null);
@@ -58,6 +67,7 @@ export function AuthProvider({ children }) {
         loading,
         login,
         register,
+        loginWithGoogle,
         logout,
         isAuthenticated: !!user && checkAuth(),
       }}

@@ -21,6 +21,11 @@ class UserLogin(BaseModel):
     password: str
 
 
+class FirebaseAuthRequest(BaseModel):
+    id_token: str
+    workspace_name: str = "My Workspace"
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

@@ -73,16 +73,28 @@ def new_workspace(name: str) -> dict:
     }
 
 
-def new_user(email: str, name: str, hashed_password: str, workspace_id: str, role: str = "owner") -> dict:
-    return {
+def new_user(
+    email: str,
+    name: str,
+    hashed_password: str,
+    workspace_id: str,
+    role: str = "owner",
+    auth_provider: str = "password",
+    firebase_uid: str | None = None,
+) -> dict:
+    doc = {
         "_id": gen_uuid(),
         "email": email,
         "name": name,
         "hashed_password": hashed_password,
         "workspace_id": workspace_id,
         "role": role,
+        "auth_provider": auth_provider,
         "created_at": datetime.utcnow(),
     }
+    if firebase_uid:
+        doc["firebase_uid"] = firebase_uid
+    return doc
 
 
 def new_project(workspace_id: str, name: str, type: str = "private") -> dict:
