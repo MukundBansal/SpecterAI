@@ -68,6 +68,8 @@ export default function Assistant() {
   const [activeFlyout, setActiveFlyout] = useState(null); // "new" | "bookmarks" | "knowledge" | "vault" | null
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [improving, setImproving] = useState(false);
+  const [pdfMode, setPdfMode] = useState(false);
+  const [downloadingPdfId, setDownloadingPdfId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [bookmarks, setBookmarks] = useState(() => {
     try {
@@ -213,7 +215,8 @@ export default function Assistant() {
         controller.signal,
         linkedVault?.id || null,
         linkedVault?.name || null,
-        lang
+        lang,
+        pdfMode ? "pdf" : "text"
       );
       // Reload messages to get full server response
       const data = await chatApi.getThread(thread.id);
@@ -278,6 +281,27 @@ export default function Assistant() {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleDownloadPdf = async (msg) => {
+    if (!msg || downloadingPdfId === msg.id) return;
+    setDownloadingPdfId(msg.id);
+    setError(null);
+    try {
+      if (msg.id && !String(msg.id).startsWith("stopped-") && !String(msg.id).startsWith("user-")) {
+        await chatApi.downloadMessagePdf(msg.id);
+      } else {
+        await chatApi.exportPdf({
+          title: msg.pdf_title || activeThread?.title || null,
+          content: msg.content,
+          language: lang,
+        });
+      }
+    } catch (err) {
+      setError(err.message || "Failed to export PDF");
+    } finally {
+      setDownloadingPdfId(null);
+    }
   };
 
   const toggleBookmark = (msg) => {
@@ -1024,6 +1048,40 @@ const LegalResponseView = ({ content }) => {
           )}
           {messages.map((msg) => (
             <div key={msg.id} className={`message message-${msg.role}`}>
+              {msg.role === "assistant" && msg.output_format === "pdf" && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    padding: "10px 14px",
+                    marginBottom: 12,
+                    borderRadius: 10,
+                    background: "rgba(60, 42, 30, 0.05)",
+                    border: "1px solid rgba(60, 42, 30, 0.16)",
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--accent)" }}>
+                      📄 {dict.assistant.pdfReadyTitle}
+                    </div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 2 }}>
+                      {msg.pdf_title || activeThread?.title || "SpecterAI Legal Document"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => handleDownloadPdf(msg)}
+                    disabled={downloadingPdfId === msg.id}
+                    style={{ flexShrink: 0, whiteSpace: "nowrap" }}
+                  >
+                    {downloadingPdfId === msg.id ? dict.assistant.downloadingPdf : dict.assistant.downloadPdf}
+                  </button>
+                </div>
+              )}
+
               {renderMessageContent(msg)}
 
               {/* Message action buttons */}
@@ -1040,6 +1098,13 @@ const LegalResponseView = ({ content }) => {
                     onClick={() => toggleBookmark(msg)}
                   >
                     {isBookmarked(msg.id) ? dict.assistant.saved : dict.assistant.save}
+                  </button>
+                  <button
+                    className="message-action-btn"
+                    onClick={() => handleDownloadPdf(msg)}
+                    disabled={downloadingPdfId === msg.id}
+                  >
+                    {downloadingPdfId === msg.id ? dict.assistant.downloadingPdf : `📄 ${dict.assistant.downloadPdf}`}
                   </button>
                 </div>
               )}
@@ -1092,26 +1157,44 @@ const LegalResponseView = ({ content }) => {
 
         {/* ─── HARVEY-STYLE CHAT INPUT CARD (Matches User's Target Design Exactly) ─── */}
         <div className="chat-input-card">
-          {/* Top Row: Linked Vault Scope Badge (e.g. 📁 Material Contracts) */}
-          {linkedVault && (
+          {/* Top Row: Linked Vault Scope Badge & PDF Mode Badge */}
+          {(linkedVault || pdfMode) && (
             <div className="chat-input-tags">
-              <span className="chat-vault-badge">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-                </svg>
-                <span>{linkedVault.name}</span>
-                <button
-                  type="button"
-                  className="chat-vault-remove"
-                  title="Remove linked scope"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setLinkedVault(null);
-                  }}
-                >
-                  ✕
-                </button>
-              </span>
+              {linkedVault && (
+                <span className="chat-vault-badge">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span>{linkedVault.name}</span>
+                  <button
+                    type="button"
+                    className="chat-vault-remove"
+                    title="Remove linked scope"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLinkedVault(null);
+                    }}
+                  >
+                    ✕
+                  </button>
+                </span>
+              )}
+              {pdfMode && (
+                <span className="chat-vault-badge" style={{ borderColor: "rgba(60, 42, 30, 0.35)", background: "#faf7f2" }}>
+                  <span>📄 {dict.assistant.pdfModeBadge}</span>
+                  <button
+                    type="button"
+                    className="chat-vault-remove"
+                    title={dict.assistant.pdfModeTitle}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPdfMode(false);
+                    }}
+                  >
+                    ✕
+                  </button>
+                </span>
+              )}
             </div>
           )}
 
@@ -1159,6 +1242,8 @@ const LegalResponseView = ({ content }) => {
             placeholder={
               sending
                 ? dict.assistant.placeholderSending
+                : pdfMode
+                ? dict.assistant.placeholderPdf
                 : linkedVault
                 ? `Find any change-of-control provisions in ${linkedVault.name} that could require consent, notice, or termination rights...`
                 : dict.assistant.placeholderDefault
@@ -1214,6 +1299,22 @@ const LegalResponseView = ({ content }) => {
                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                 </svg>
                 {improving ? dict.assistant.improving : dict.assistant.improveBtn}
+              </button>
+
+              <button
+                type="button"
+                className={`chat-action-pill ${pdfMode ? "active" : ""}`}
+                onClick={() => setPdfMode((prev) => !prev)}
+                title={dict.assistant.pdfModeTitle}
+                aria-pressed={pdfMode}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="12" y1="18" x2="12" y2="12" />
+                  <polyline points="9 15 12 18 15 15" />
+                </svg>
+                {dict.assistant.pdfModeBtn}
               </button>
             </div>
 

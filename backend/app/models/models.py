@@ -133,7 +133,9 @@ def new_chat_thread(user_id: str, title: str = None, module: str = "assistant") 
 
 
 def new_chat_message(thread_id: str, role: str, content: str,
-                     cited_sources=None, step_log=None) -> dict:
+                     cited_sources=None, step_log=None,
+                     output_format: str = "text", pdf_title: str = None,
+                     language: str = "en") -> dict:
     return {
         "_id": gen_uuid(),
         "thread_id": thread_id,
@@ -141,6 +143,9 @@ def new_chat_message(thread_id: str, role: str, content: str,
         "content": content,
         "cited_sources": cited_sources,
         "step_log": step_log,
+        "output_format": output_format,
+        "pdf_title": pdf_title,
+        "language": language,
         "created_at": datetime.utcnow(),
     }
 

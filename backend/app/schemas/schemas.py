@@ -153,6 +153,7 @@ class ChatMessageCreate(BaseModel):
     vault_project_id: Optional[str] = None
     vault_scope_name: Optional[str] = None
     language: Optional[str] = "en"
+    output_format: Optional[str] = "text"
 
 
 class ChatMessageOut(BaseModel):
@@ -162,10 +163,19 @@ class ChatMessageOut(BaseModel):
     content: str
     cited_sources: Optional[Any] = None
     step_log: Optional[Any] = None
+    output_format: Optional[str] = None
+    pdf_title: Optional[str] = None
+    language: Optional[str] = None
     created_at: datetime
 
     class Config:
         from_attributes = True
+
+
+class PdfExportRequest(BaseModel):
+    title: Optional[str] = None
+    content: str
+    language: Optional[str] = "en"
 
 
 class ChatThreadDetail(BaseModel):

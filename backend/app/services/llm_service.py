@@ -224,6 +224,7 @@ def answer_legal_query(
     context_chunks: list[str],
     chat_history: Optional[list[dict]] = None,
     language: str = "en",
+    output_format: str = "text",
 ) -> dict:
     """
     RAG-powered legal Q&A fine-tuned for high-grade legal intelligence and corporate advisory.
@@ -289,6 +290,17 @@ def answer_legal_query(
         "- COMPLETION & INTEGRITY: Complete your entire analysis thoroughly. Do NOT stop abruptly or leave unfinished sentences or blank bullets. Complete all 5 sections cleanly.\n"
         "- Maintain an authoritative, protective, and objective legal tone throughout."
     )
+
+    if output_format == "pdf":
+        system_prompt += (
+            "\n\nLEGAL DOCUMENT DRAFTING MODE (FOR PDF EXPORT):\n"
+            "- The user has requested formal legal documentation formatted for PDF export.\n"
+            "- Begin directly with the formal Document Title on the very first line (no conversational preamble like 'Sure, here is...').\n"
+            "- Structure the document as an execution-ready Indian legal instrument or formal legal memorandum: "
+            "Title, Date & Parties / Reference Block, Recitals ('WHEREAS...') if an agreement/notice, "
+            "numbered operative Clauses & Sub-clauses, Governing Law & Jurisdiction (India), and Execution / Signature Block.\n"
+            "- Use clean numbered headings (1., 2., 3.) and clean bullet points (•) without raw markdown hashes (#)."
+        )
 
     if lang == "hi":
         system_prompt += (

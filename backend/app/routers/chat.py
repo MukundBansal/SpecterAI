@@ -6,6 +6,7 @@ import logging
 import re
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 from pymongo.database import Database
 
 from app.core.auth import get_current_user
@@ -21,8 +22,9 @@ from app.schemas.schemas import (
     ChatThreadCreate,
     ChatThreadDetail,
     ChatThreadOut,
+    PdfExportRequest,
 )
-from app.services import corpus_service, llm_service, vector_service
+from app.services import corpus_service, llm_service, pdf_service, vector_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -327,6 +329,15 @@ def send_message(
     step_log.append({"done": True, "text": "Generating legal response with LLM"})
 
     req_lang = "hi" if getattr(body, "language", "en") == "hi" else "en"
+    explicit_pdf = getattr(body, "output_format", "text") == "pdf"
+    natural_pdf = bool(
+        re.search(
+            r"\b(?:in|as|generate|provide|export|download|give|prepare|draft)\b.*\bpdf\b|पीडीएफ",
+            clean_query,
+            re.IGNORECASE,
+        )
+    )
+    req_format = "pdf" if (explicit_pdf or natural_pdf) else "text"
 
     try:
         result = llm_service.answer_legal_query(
@@ -334,9 +345,12 @@ def send_message(
             context_chunks=context_chunks,
             chat_history=chat_history,
             language=req_lang,
+            output_format=req_format,
         )
         ai_content = result["answer"]
         step_log.append({"done": True, "text": "Response generated"})
+        if req_format == "pdf":
+            step_log.append({"done": True, "text": "Formatted legal document for PDF download"})
     except Exception as e:
         logger.error(f"LLM call failed: {e}")
         err_str = str(e).lower()
@@ -361,12 +375,20 @@ def send_message(
         step_log.append({"done": False, "text": f"LLM error: {str(e)}"})
 
     # Save assistant message
+    pdf_title = (
+        pdf_service.infer_document_title(ai_content, fallback=clean_query[:80])
+        if req_format == "pdf"
+        else None
+    )
     ai_msg = new_chat_message(
         thread_id=thread_id,
         role="assistant",
         content=ai_content,
         cited_sources=cited_sources if cited_sources else None,
         step_log=step_log,
+        output_format=req_format,
+        pdf_title=pdf_title,
+        language=req_lang,
     )
     db[CHAT_MESSAGES].insert_one(ai_msg)
 
@@ -404,3 +426,54 @@ async def transcribe_speech(
     except Exception as e:
         logger.error(f"Audio transcription failed: {e}")
         raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")
+
+
+@router.get("/messages/{message_id}/pdf")
+def download_message_pdf(
+    message_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
+):
+    """Render and download any assistant message as a formatted legal PDF."""
+    msg = db[CHAT_MESSAGES].find_one({"_id": message_id})
+    if not msg:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    thread = db[CHAT_THREADS].find_one({
+        "_id": msg["thread_id"],
+        "user_id": current_user["id"],
+    })
+    if not thread:
+        raise HTTPException(status_code=404, detail="Thread not found")
+
+    pdf_bytes, filename = pdf_service.render_legal_pdf(
+        content=msg.get("content", ""),
+        title=msg.get("pdf_title") or thread.get("title"),
+        language=msg.get("language") or "en",
+        generated_at=msg.get("created_at"),
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/export-pdf")
+def export_custom_pdf(
+    body: PdfExportRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Render arbitrary legal text into a downloadable PDF document."""
+    if not body.content or not body.content.strip():
+        raise HTTPException(status_code=400, detail="Document content is empty")
+    pdf_bytes, filename = pdf_service.render_legal_pdf(
+        content=body.content,
+        title=body.title,
+        language=body.language or "en",
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
