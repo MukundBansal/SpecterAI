@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import ContactWithGlobe from "@/components/ui/contact-with-globe";
 import "./Home.css";
 
 export default function Contact() {
   const { isAuthenticated, logout } = useAuth();
+  const { dict } = useLanguage();
   const navigate = useNavigate();
   const [navScrolled, setNavScrolled] = useState(false);
 
@@ -26,36 +29,37 @@ export default function Contact() {
         </Link>
         <div className="nav-links">
           <Link to="/" className="nav-link">
-            Home
+            {dict.nav.home}
           </Link>
           <Link to="/features" className="nav-link">
-            Features
+            {dict.nav.features}
           </Link>
           <Link to="/about" className="nav-link">
-            About
+            {dict.nav.about}
           </Link>
           <Link to="/contact" className="nav-link active">
-            Contact
+            {dict.nav.contact}
           </Link>
         </div>
         <div
           className="nav-actions"
           style={{ display: "flex", alignItems: "center", gap: 10 }}
         >
+          <LanguageSwitcher variant="nav" />
           {isAuthenticated ? (
             <>
               <button
                 className="nav-secondary-btn"
                 onClick={() => navigate("/assistant")}
               >
-                Dashboard ↗
+                {dict.nav.dashboard}
               </button>
               <button
                 className="nav-logout-btn"
                 onClick={logout}
-                title="Sign out"
+                title={dict.nav.logOut}
               >
-                Log Out
+                {dict.nav.logOut}
               </button>
             </>
           ) : (
@@ -64,13 +68,13 @@ export default function Contact() {
                 className="nav-secondary-btn"
                 onClick={() => navigate("/login")}
               >
-                Log In
+                {dict.nav.logIn}
               </button>
               <button
                 className="nav-cta-pill"
                 onClick={() => navigate("/signup")}
               >
-                Get Started
+                {dict.nav.getStarted}
               </button>
             </>
           )}
@@ -87,20 +91,20 @@ export default function Contact() {
         <span className="footer-logo">SpecterAI</span>
         <div className="footer-links">
           <Link to="/" className="footer-link">
-            Home
+            {dict.nav.home}
           </Link>
           <Link to="/features" className="footer-link">
-            Features
+            {dict.nav.features}
           </Link>
           <Link to="/about" className="footer-link">
-            About
+            {dict.nav.about}
           </Link>
           <Link to="/contact" className="footer-link">
-            Contact
+            {dict.nav.contact}
           </Link>
         </div>
         <span className="footer-copy">
-          © {new Date().getFullYear()} SpecterAI. All rights reserved.
+          © {new Date().getFullYear()} SpecterAI. {dict.nav.rights}
         </span>
       </footer>
     </div>

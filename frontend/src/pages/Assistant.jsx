@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { chatApi, vaultApi, knowledgeApi } from "../api/client";
+import { useLanguage } from "../context/LanguageContext";
 import "./Assistant.css";
 
 const QUICK_LEGAL_PROMPTS = [
@@ -49,6 +50,7 @@ const SUGGESTIONS = [
 ];
 
 export default function Assistant() {
+  const { lang, dict } = useLanguage();
   const [threads, setThreads] = useState([]);
   const [activeThread, setActiveThread] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -193,7 +195,8 @@ export default function Assistant() {
         backendContent,
         controller.signal,
         linkedVault?.id || null,
-        linkedVault?.name || null
+        linkedVault?.name || null,
+        lang
       );
       // Reload messages to get full server response
       const data = await chatApi.getThread(thread.id);
@@ -787,8 +790,8 @@ const LegalResponseView = ({ content }) => {
           <div className="thread-tools-flyout">
             <div className="tools-flyout-header">
               <div>
-                <div className="tools-flyout-title">Saved Insights ({bookmarks.length})</div>
-                <div className="tools-flyout-sub">Bookmarked statutory analysis and clauses</div>
+                <div className="tools-flyout-title">{dict.assistant.savedInsights} ({bookmarks.length})</div>
+                <div className="tools-flyout-sub">{dict.assistant.savedInsightsSub}</div>
               </div>
               <button className="tools-flyout-close" onClick={() => setActiveFlyout(null)}>✕</button>
             </div>
@@ -796,7 +799,7 @@ const LegalResponseView = ({ content }) => {
               {bookmarks.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "30px 10px", color: "var(--text-muted)", fontSize: 13 }}>
                   <div style={{ fontSize: 24, marginBottom: 8 }}>🔖</div>
-                  No saved insights yet. Click the bookmark icon on any AI answer in the chat to save it here.
+                  {dict.assistant.noSavedInsights}
                 </div>
               ) : (
                 bookmarks.map((b) => (
@@ -810,7 +813,7 @@ const LegalResponseView = ({ content }) => {
                           setBookmarks((prev) => prev.filter((item) => item.id !== b.id));
                         }}
                       >
-                        Remove
+                        {dict.assistant.remove}
                       </button>
                     </div>
                     <div className="flyout-item-desc" style={{ maxHeight: 90, overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -822,7 +825,7 @@ const LegalResponseView = ({ content }) => {
                         style={{ padding: "2px 8px", fontSize: 11 }}
                         onClick={() => copyMessage(b.id, b.content)}
                       >
-                        {copiedId === b.id ? "Copied! ✓" : "Copy"}
+                        {copiedId === b.id ? dict.assistant.copied : dict.assistant.copy}
                       </button>
                       <button
                         className="btn btn-sm"
@@ -832,7 +835,7 @@ const LegalResponseView = ({ content }) => {
                           setActiveFlyout(null);
                         }}
                       >
-                        Quote in Chat
+                        {dict.assistant.quoteInChat}
                       </button>
                     </div>
                   </div>
@@ -846,14 +849,14 @@ const LegalResponseView = ({ content }) => {
           <div className="thread-tools-flyout">
             <div className="tools-flyout-header">
               <div>
-                <div className="tools-flyout-title">Statutory Knowledge Base</div>
-                <div className="tools-flyout-sub">Indian legal corpora available for RAG</div>
+                <div className="tools-flyout-title">{dict.assistant.statKnowledgeTitle}</div>
+                <div className="tools-flyout-sub">{dict.assistant.statKnowledgeSub}</div>
               </div>
               <button className="tools-flyout-close" onClick={() => setActiveFlyout(null)}>✕</button>
             </div>
             <div className="tools-flyout-body">
               <div style={{ fontSize: 12, color: "var(--text-dim)", lineHeight: 1.5 }}>
-                Every query is automatically grounded across indexed Indian statutes and precedents:
+                {dict.assistant.statKnowledgeIntro}
               </div>
 
               {[
@@ -874,12 +877,12 @@ const LegalResponseView = ({ content }) => {
 
               <form onSubmit={handleCorpusSearch} style={{ marginTop: 8 }}>
                 <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>
-                  Quick Search Corpus
+                  {dict.assistant.quickSearchCorpus}
                 </div>
                 <input
                   className="vault-search-input"
                   style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "var(--bg-elevated)", boxSizing: "border-box" }}
-                  placeholder="e.g. Section 166 duties..."
+                  placeholder={dict.assistant.corpusSearchPh}
                   value={corpusQuery}
                   onChange={(e) => setCorpusQuery(e.target.value)}
                 />
@@ -889,7 +892,7 @@ const LegalResponseView = ({ content }) => {
                   style={{ width: "100%", marginTop: 6, justifyContent: "center" }}
                   disabled={searchingCorpus}
                 >
-                  {searchingCorpus ? "Searching…" : "Search Statutes"}
+                  {searchingCorpus ? dict.assistant.searching : dict.assistant.searchStatutes}
                 </button>
               </form>
 
@@ -912,21 +915,21 @@ const LegalResponseView = ({ content }) => {
           <div className="thread-tools-flyout">
             <div className="tools-flyout-header">
               <div>
-                <div className="tools-flyout-title">Link Virtual Data Room (Vault)</div>
-                <div className="tools-flyout-sub">Select a matter or folder to link to your chat bar</div>
+                <div className="tools-flyout-title">{dict.assistant.linkVaultTitle}</div>
+                <div className="tools-flyout-sub">{dict.assistant.linkVaultSub}</div>
               </div>
               <button className="tools-flyout-close" onClick={() => setActiveFlyout(null)}>✕</button>
             </div>
             <div className="tools-flyout-body">
               <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 8 }}>
-                Click any document or project folder to link it to your chat bar:
+                {dict.assistant.linkVaultDesc}
               </div>
 
               {/* Uploaded Documents List */}
               {vaultDocuments.length > 0 && (
                 <div style={{ marginBottom: 12 }}>
                   <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>
-                    Uploaded Documents ({vaultDocuments.length})
+                    {dict.assistant.uploadedDocs} ({vaultDocuments.length})
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                     {vaultDocuments.map((doc) => (
@@ -948,7 +951,7 @@ const LegalResponseView = ({ content }) => {
                           <span className="badge" style={{ fontSize: 10 }}>{doc.project_name || "Vault"}</span>
                         </div>
                         <div className="flyout-item-desc">
-                          Click to link this document directly to your chat bar.
+                          {dict.assistant.clickToLinkDoc}
                         </div>
                       </div>
                     ))}
@@ -958,7 +961,7 @@ const LegalResponseView = ({ content }) => {
 
               {/* Vault Projects List */}
               <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>
-                Vault Matters & Projects ({vaultProjects.length})
+                {dict.assistant.vaultMatters} ({vaultProjects.length})
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {vaultProjects.map((p) => (
@@ -978,7 +981,7 @@ const LegalResponseView = ({ content }) => {
                       <span className="badge" style={{ fontSize: 10 }}>{p.type || "Matter"}</span>
                     </div>
                     <div className="flyout-item-desc">
-                      Scope query across all documents in this project.
+                      {dict.assistant.scopeQueryDesc}
                     </div>
                   </div>
                 ))}
@@ -989,7 +992,7 @@ const LegalResponseView = ({ content }) => {
                 className="btn btn-sm"
                 style={{ textAlign: "center", justifyContent: "center", marginTop: 10 }}
               >
-                Go to Full Vault Manager ↗
+                {dict.assistant.goToVault}
               </a>
             </div>
           </div>
@@ -999,7 +1002,7 @@ const LegalResponseView = ({ content }) => {
         <div className="thread-messages">
           {messages.length === 0 && (
             <div style={{ color: "var(--text-muted)", fontSize: 14, textAlign: "center", marginTop: 40 }}>
-              Start a conversation with SpecterAI
+              {dict.assistant.emptyChat}
             </div>
           )}
           {messages.map((msg) => (
@@ -1013,13 +1016,13 @@ const LegalResponseView = ({ content }) => {
                     className="message-action-btn"
                     onClick={() => copyMessage(msg.id, msg.content)}
                   >
-                    {copiedId === msg.id ? "Copied! ✓" : "📋 Copy"}
+                    {copiedId === msg.id ? dict.assistant.copied : `📋 ${dict.assistant.copy}`}
                   </button>
                   <button
                     className="message-action-btn"
                     onClick={() => toggleBookmark(msg)}
                   >
-                    {isBookmarked(msg.id) ? "★ Saved" : "🔖 Save"}
+                    {isBookmarked(msg.id) ? dict.assistant.saved : dict.assistant.save}
                   </button>
                 </div>
               )}
@@ -1031,7 +1034,7 @@ const LegalResponseView = ({ content }) => {
                 <div className="reasoning-indicator-left">
                   <span className="reasoning-spinner" />
                   <p style={{ color: "var(--text-muted)", margin: 0, fontSize: 13 }}>
-                    SpecterAI is reasoning over legal corpus…
+                    {dict.assistant.reasoning}
                   </p>
                 </div>
                 <button
@@ -1041,7 +1044,7 @@ const LegalResponseView = ({ content }) => {
                   title="Stop generating response"
                 >
                   <span className="chat-stop-square-icon" style={{ width: 7, height: 7 }} />
-                  <span>Stop</span>
+                  <span>{dict.assistant.stop}</span>
                 </button>
               </div>
             </div>
@@ -1057,7 +1060,7 @@ const LegalResponseView = ({ content }) => {
         {/* Suggestion chips — only shown when no messages */}
         {messages.length === 0 && (
           <div className="suggestion-chips">
-            {SUGGESTIONS.map((s) => (
+            {dict.assistant.suggestions.map((s) => (
               <button key={s} className="suggestion-chip" onClick={() => sendMessage(s)}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -1102,10 +1105,10 @@ const LegalResponseView = ({ content }) => {
             rows={2}
             placeholder={
               sending
-                ? "SpecterAI is reasoning over legal corpus... Click Stop or press Esc to cancel"
+                ? dict.assistant.placeholderSending
                 : linkedVault
                 ? `Find any change-of-control provisions in ${linkedVault.name} that could require consent, notice, or termination rights...`
-                : "Ask SpecterAI anything..."
+                : dict.assistant.placeholderDefault
             }
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -1125,7 +1128,7 @@ const LegalResponseView = ({ content }) => {
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                 </svg>
-                Files
+                {dict.assistant.filesBtn}
               </button>
 
               <button
@@ -1144,7 +1147,7 @@ const LegalResponseView = ({ content }) => {
                   <line x1="12" y1="14" x2="12" y2="17" />
                   <line x1="16" y1="14" x2="16" y2="17" />
                 </svg>
-                Sources
+                {dict.assistant.sourcesBtn}
               </button>
 
               <button
@@ -1157,7 +1160,7 @@ const LegalResponseView = ({ content }) => {
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                 </svg>
-                {improving ? "Polishing…" : "Improve"}
+                {improving ? dict.assistant.improving : dict.assistant.improveBtn}
               </button>
             </div>
 
@@ -1171,7 +1174,7 @@ const LegalResponseView = ({ content }) => {
                   title="Stop generating answer (Esc)"
                 >
                   <span className="chat-stop-square-icon" />
-                  <span>Stop</span>
+                  <span>{dict.assistant.stop}</span>
                 </button>
               ) : (
                 <>
@@ -1231,12 +1234,12 @@ const LegalResponseView = ({ content }) => {
           {/* Thread history */}
           <div className="panel-section">
             <div className="panel-section-header">
-              <span className="panel-section-title">Threads</span>
-              <span className="panel-progress-count">{threads.length} total</span>
+              <span className="panel-section-title">{dict.assistant.threads}</span>
+              <span className="panel-progress-count">{threads.length} {dict.assistant.totalSuffix}</span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {threads.length === 0 && (
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>No threads yet</span>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{dict.assistant.noThreads}</span>
               )}
               {threads.slice(0, 8).map((t) => (
                 <button
@@ -1257,7 +1260,7 @@ const LegalResponseView = ({ content }) => {
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {t.title || "Untitled thread"}
+                  {t.title || dict.assistant.untitledThread}
                 </button>
               ))}
             </div>
@@ -1266,26 +1269,26 @@ const LegalResponseView = ({ content }) => {
           {/* Context */}
           <div className="panel-section">
             <div className="panel-section-header">
-              <span className="panel-section-title">Context</span>
+              <span className="panel-section-title">{dict.assistant.context}</span>
             </div>
             <div className="context-tabs">
               <button
                 className={`context-tab ${contextTab === "outputs" ? "active" : ""}`}
                 onClick={() => setContextTab("outputs")}
               >
-                Outputs
+                {dict.assistant.outputs}
               </button>
               <button
                 className={`context-tab ${contextTab === "sources" ? "active" : ""}`}
                 onClick={() => setContextTab("sources")}
               >
-                Sources
+                {dict.assistant.sourcesBtn}
               </button>
             </div>
             <div style={{ marginTop: 8 }}>
               {linkedVault && (
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--accent)", marginBottom: 6 }}>
-                  Linked Scope: {linkedVault.type === "Document" ? "📄" : "📁"} {linkedVault.name}
+                  {dict.assistant.linkedScope} {linkedVault.type === "Document" ? "📄" : "📁"} {linkedVault.name}
                 </div>
               )}
 
@@ -1299,7 +1302,7 @@ const LegalResponseView = ({ content }) => {
                     if (sources.length === 0) {
                       return (
                         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                          {linkedVault ? `Documents in ${linkedVault.name}` : "Indian Statutes & Regulatory Corpus"}
+                          {linkedVault ? linkedVault.name : dict.assistant.defaultSourcesNote}
                         </div>
                       );
                     }
@@ -1321,7 +1324,7 @@ const LegalResponseView = ({ content }) => {
                               {src.title}
                             </div>
                             <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 2 }}>
-                              Relevance score: {Math.round((src.score || 0.95) * 100)}%
+                              {dict.assistant.relevanceScore} {Math.round((src.score || 0.95) * 100)}%
                             </div>
                           </div>
                         ))}
@@ -1331,7 +1334,7 @@ const LegalResponseView = ({ content }) => {
                 </div>
               ) : (
                 <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  {messages.length > 0 ? "Legal analysis outputs active in chat" : "No outputs yet"}
+                  {messages.length > 0 ? dict.assistant.outputsActive : dict.assistant.noOutputs}
                 </div>
               )}
             </div>
@@ -1340,23 +1343,23 @@ const LegalResponseView = ({ content }) => {
           {/* Properties */}
           <div className="panel-section">
             <div className="panel-section-header">
-              <span className="panel-section-title">Properties</span>
+              <span className="panel-section-title">{dict.assistant.properties}</span>
             </div>
             <div className="property-rows">
               <div className="property-row">
-                <span className="property-label">Agent</span>
+                <span className="property-label">{dict.assistant.agent}</span>
                 <span className="property-value">
                   <span className="property-dot" style={{ background: "#3c2a1e" }} /> SpecterAI
                 </span>
               </div>
               <div className="property-row">
-                <span className="property-label">Knowledge</span>
+                <span className="property-label">{dict.assistant.knowledgeProp}</span>
                 <span className="property-value">
-                  <span className="badge badge-green">Indian Statutes</span>
+                  <span className="badge badge-green">{dict.assistant.indianStatutes}</span>
                 </span>
               </div>
               <div className="property-row">
-                <span className="property-label">Model</span>
+                <span className="property-label">{dict.assistant.model}</span>
                 <span className="property-value">
                   <span className="property-dot" style={{ background: "#d4a96a" }} /> openai/gpt-oss-120b
                 </span>

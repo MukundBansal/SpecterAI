@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { workflowsApi } from "../api/client";
+import { useLanguage } from "../context/LanguageContext";
 import "./Workflows.css";
 
 // Built-in workflow templates with rich defaults for Indian legal practice
@@ -384,6 +385,7 @@ function WorkflowReportView({ content }) {
 }
 
 export default function Workflows() {
+  const { dict } = useLanguage();
   const [workflows, setWorkflows] = useState([]);
   const [runs, setRuns] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -416,7 +418,7 @@ export default function Workflows() {
     load();
   }, []);
 
-  const useTemplate = async (t) => {
+  const addWorkflowFromTemplate = async (t) => {
     setCreating(t.title);
     setError(null);
     try {
@@ -478,7 +480,7 @@ export default function Workflows() {
 
   const deleteWorkflow = async (id, e) => {
     e.stopPropagation();
-    if (!window.confirm("Delete this workflow and its execution history?")) return;
+    if (!window.confirm(dict.workflows.confirmDelete)) return;
     try {
       await workflowsApi.delete(id);
       setWorkflows((prev) => prev.filter((w) => w.id !== id));
@@ -513,9 +515,9 @@ export default function Workflows() {
       {/* Header */}
       <div className="workflows-header-wrap">
         <div>
-          <h1 className="page-title" style={{ margin: 0 }}>Workflows</h1>
+          <h1 className="page-title" style={{ margin: 0 }}>{dict.workflows.title}</h1>
           <div className="workflows-title-sub">
-            Autonomous multi-step AI agents and regulatory pipelines for Indian corporate practice
+            {dict.workflows.subtitle}
           </div>
         </div>
 
@@ -524,19 +526,19 @@ export default function Workflows() {
             className={`workflows-tab-btn ${tab === "templates" ? "active" : ""}`}
             onClick={() => setTab("templates")}
           >
-            Templates ({TEMPLATES.length})
+            {dict.workflows.tabTemplates} ({TEMPLATES.length})
           </button>
           <button
             className={`workflows-tab-btn ${tab === "mine" ? "active" : ""}`}
             onClick={() => setTab("mine")}
           >
-            My Workflows ({workflows.length})
+            {dict.workflows.tabMine} ({workflows.length})
           </button>
           <button
             className={`workflows-tab-btn ${tab === "history" ? "active" : ""}`}
             onClick={() => setTab("history")}
           >
-            Run History ({runs.length})
+            {dict.workflows.tabHistory} ({runs.length})
           </button>
         </div>
       </div>
@@ -576,14 +578,14 @@ export default function Workflows() {
                   className="btn btn-sm"
                   onClick={() => quickRunTemplate(w)}
                 >
-                  Quick Run ⚡
+                  {dict.workflows.quickRun}
                 </button>
                 <button
                   className="btn btn-sm btn-primary"
-                  onClick={() => useTemplate(w)}
+                  onClick={() => addWorkflowFromTemplate(w)}
                   disabled={creating === w.title}
                 >
-                  {creating === w.title ? "Adding…" : "Use Template"}
+                  {creating === w.title ? dict.workflows.adding : dict.workflows.useTemplate}
                 </button>
               </div>
             </div>
@@ -595,16 +597,16 @@ export default function Workflows() {
       {tab === "mine" && (
         loading ? (
           <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "32px 0", textAlign: "center" }}>
-            Loading your workflows…
+            {dict.workflows.loading}
           </div>
         ) : workflows.length === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "48px 24px" }}>
-            <h3 style={{ margin: "0 0 8px" }}>No workflows added yet</h3>
+            <h3 style={{ margin: "0 0 8px" }}>{dict.workflows.emptyMineTitle}</h3>
             <p style={{ color: "var(--text-dim)", fontSize: 13, marginBottom: 20 }}>
-              Select from one of our pre-built Indian corporate and compliance templates to begin.
+              {dict.workflows.emptyMineDesc}
             </p>
             <button className="btn btn-primary" onClick={() => setTab("templates")}>
-              Browse Templates
+              {dict.workflows.browseTemplates}
             </button>
           </div>
         ) : (
@@ -618,7 +620,7 @@ export default function Workflows() {
                   <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
                     <div className="workflow-icon">{tmpl.icon}</div>
                     <span className="badge" style={{ background: "rgba(39, 174, 96, 0.1)", color: "#27ae60", fontSize: 11 }}>
-                      Active Pipeline
+                      {dict.workflows.activePipeline}
                     </span>
                   </div>
 
@@ -636,20 +638,20 @@ export default function Workflows() {
                   </div>
 
                   <div className="workflow-footer" style={{ marginTop: "auto" }}>
-                    <span className="workflow-runs">{runCount} {runCount === 1 ? "run" : "runs"}</span>
+                    <span className="workflow-runs">{runCount} {runCount === 1 ? dict.workflows.runSingular : dict.workflows.runs}</span>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button
                         className="btn btn-sm"
                         style={{ color: "var(--red)" }}
                         onClick={(e) => deleteWorkflow(w.id, e)}
                       >
-                        Delete
+                        {dict.vault.deleteBtn}
                       </button>
                       <button
                         className="btn btn-sm btn-primary"
                         onClick={() => openRunner(w, tmpl)}
                       >
-                        ▶ Run
+                        {dict.workflows.runBtn}
                       </button>
                     </div>
                   </div>
@@ -664,12 +666,12 @@ export default function Workflows() {
       {tab === "history" && (
         runs.length === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "48px 24px" }}>
-            <h3 style={{ margin: "0 0 8px" }}>No execution history</h3>
+            <h3 style={{ margin: "0 0 8px" }}>{dict.workflows.emptyHistoryTitle}</h3>
             <p style={{ color: "var(--text-dim)", fontSize: 13, marginBottom: 20 }}>
-              Run any workflow to see timestamped reports, AI analysis, and generated drafts here.
+              {dict.workflows.emptyHistoryDesc}
             </p>
             <button className="btn btn-primary" onClick={() => setTab("templates")}>
-              Select a Workflow to Run
+              {dict.workflows.selectWorkflow}
             </button>
           </div>
         ) : (
@@ -688,11 +690,11 @@ export default function Workflows() {
                   <div style={{ flex: 1, paddingRight: 20 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                       <strong style={{ fontSize: 14 }}>{wfName}</strong>
-                      <span className="badge badge-green" style={{ fontSize: 10 }}>Completed</span>
+                      <span className="badge badge-green" style={{ fontSize: 10 }}>{dict.workflows.completed}</span>
                       <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{dateStr}</span>
                     </div>
                     <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 4 }}>
-                      Parameter: <em>{focus}</em>
+                      {dict.workflows.parameter} <em>{focus}</em>
                     </div>
                     <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 640 }}>
                       {output.slice(0, 150)}…
@@ -700,7 +702,7 @@ export default function Workflows() {
                   </div>
 
                   <button className="btn btn-sm btn-primary" onClick={() => viewHistoricalRun(r)}>
-                    View Output 📄
+                    {dict.workflows.viewOutput}
                   </button>
                 </div>
               );
@@ -718,7 +720,7 @@ export default function Workflows() {
               <div>
                 <h2 className="workflow-modal-title">{activeWorkflow.name}</h2>
                 <div className="workflow-modal-subtitle">
-                  Autonomous AI Agent Pipeline • Indian Regulatory & Legal Reasoning
+                  {dict.workflows.modalSubtitle}
                 </div>
               </div>
               <button
@@ -726,7 +728,7 @@ export default function Workflows() {
                 onClick={() => !isRunning && setActiveWorkflow(null)}
                 disabled={isRunning}
               >
-                ✕ Close
+                ✕ {dict.workflows.close}
               </button>
             </div>
 
@@ -760,9 +762,9 @@ export default function Workflows() {
               {!activeRunResult && (
                 <>
                   <div>
-                    <label className="workflow-input-label">Focus Area / Parameter</label>
+                    <label className="workflow-input-label">{dict.workflows.focusArea}</label>
                     <div className="workflow-input-desc">
-                      Configure the specific statutory criteria or review standard:
+                      {dict.workflows.focusDesc}
                     </div>
                     <select
                       className="workflow-select"
@@ -783,16 +785,16 @@ export default function Workflows() {
                   </div>
 
                   <div>
-                    <label className="workflow-input-label">Matter Context / Input Clauses</label>
+                    <label className="workflow-input-label">{dict.workflows.matterContext}</label>
                     <div className="workflow-input-desc">
-                      Pre-loaded with sample Indian corporate legal matter context. Edit or paste your own document text:
+                      {dict.workflows.matterDesc}
                     </div>
                     <textarea
                       className="workflow-textarea"
                       value={runnerContext}
                       onChange={(e) => setRunnerContext(e.target.value)}
                       disabled={isRunning}
-                      placeholder="Paste contract provisions, company details, or legal question here..."
+                      placeholder={dict.workflows.matterPh}
                     />
                   </div>
                 </>
@@ -802,10 +804,10 @@ export default function Workflows() {
               {isRunning && (
                 <div style={{ textAlign: "center", padding: "30px 10px", background: "rgba(60,42,30,0.03)", borderRadius: 10 }}>
                   <div style={{ fontSize: 16, fontWeight: 600, color: "var(--accent)", marginBottom: 8 }}>
-                    ⚡ Executing Workflow with Groq AI Agent…
+                    {dict.workflows.executingTitle}
                   </div>
                   <div style={{ fontSize: 13, color: "var(--text-dim)" }}>
-                    Reasoning over Indian statutory frameworks, case precedents, and enforceability standards.
+                    {dict.workflows.executingDesc}
                   </div>
                 </div>
               )}
@@ -815,7 +817,7 @@ export default function Workflows() {
                 <div>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
                     <div>
-                      <span className="badge badge-green" style={{ marginRight: 8 }}>✓ Execution Complete</span>
+                      <span className="badge badge-green" style={{ marginRight: 8 }}>{dict.workflows.execComplete}</span>
                       <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
                         {new Date(activeRunResult.created_at).toLocaleTimeString()}
                       </span>
@@ -826,13 +828,13 @@ export default function Workflows() {
                         className="btn btn-sm"
                         onClick={() => copyToClipboard(activeRunResult.collected_values?.final_output || "")}
                       >
-                        {copied ? "Copied! ✓" : "Copy Output 📋"}
+                        {copied ? dict.workflows.copied : dict.workflows.copyOutput}
                       </button>
                       <button
                         className="btn btn-sm btn-primary"
                         onClick={() => setActiveRunResult(null)}
                       >
-                        Run Again ⟳
+                        {dict.workflows.runAgain}
                       </button>
                     </div>
                   </div>
@@ -847,7 +849,7 @@ export default function Workflows() {
             {/* Modal Footer */}
             <div className="workflow-modal-footer">
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                Model: <strong>openai/gpt-oss-120b</strong> via Groq
+                {dict.workflows.modelLabel} <strong>openai/gpt-oss-120b</strong> {dict.workflows.viaGroq}
               </span>
 
               {!activeRunResult && (
@@ -857,13 +859,13 @@ export default function Workflows() {
                   disabled={isRunning}
                   style={{ minWidth: 160 }}
                 >
-                  {isRunning ? "Executing Pipeline…" : "🚀 Run Workflow Agent"}
+                  {isRunning ? dict.workflows.executingBtn : dict.workflows.runWorkflowAgent}
                 </button>
               )}
 
               {activeRunResult && (
                 <button className="btn" onClick={() => setActiveWorkflow(null)}>
-                  Close
+                  {dict.workflows.close}
                 </button>
               )}
             </div>

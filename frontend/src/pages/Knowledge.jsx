@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { knowledgeApi } from "../api/client";
+import { useLanguage } from "../context/LanguageContext";
 
 const SAMPLE_QUERIES = [
   "Section 420 IPC Cheating and inducement",
@@ -11,6 +12,7 @@ const SAMPLE_QUERIES = [
 ];
 
 export default function Knowledge() {
+  const { dict } = useLanguage();
   const [sources, setSources] = useState([]);
   const [corpusStats, setCorpusStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -76,7 +78,7 @@ export default function Knowledge() {
   };
 
   const deleteSource = async (id) => {
-    if (!window.confirm("Delete this knowledge source?")) return;
+    if (!window.confirm(dict.knowledge.confirmDeleteSource)) return;
     try {
       await knowledgeApi.deleteSource(id);
       setSources((prev) => prev.filter((s) => s.id !== id));
@@ -94,15 +96,15 @@ export default function Knowledge() {
     <div className="page">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Knowledge Base</h1>
+          <h1 className="page-title">{dict.knowledge.title}</h1>
           <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: 13 }}>
-            Statutory legal corpus, precedents, and firm-specific uploaded knowledge.
+            {dict.knowledge.subtitle}
           </p>
         </div>
         <div className="page-actions">
           <button className="btn btn-sm btn-primary" onClick={() => setShowAdd(true)}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-            Add Source
+            {dict.knowledge.addSource}
           </button>
         </div>
       </div>
@@ -112,15 +114,14 @@ export default function Knowledge() {
         <div className="corpus-header-row">
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-              <h2 className="corpus-title">Indian Law Statutory & Precedent Corpus</h2>
+              <h2 className="corpus-title">{dict.knowledge.corpusTitle}</h2>
               <span className="corpus-stat-badge">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                {corpusStats?.total_records ? corpusStats.total_records.toLocaleString() : "47,789"} Records Active
+                {corpusStats?.total_records ? corpusStats.total_records.toLocaleString() : "47,789"} {dict.knowledge.recordsActive}
               </span>
             </div>
             <p className="corpus-subtitle">
-              Comprehensive full-text searchable corpus powered by SQLite FTS5 BM25 retrieval and vector embeddings.
-              Covers Indian statutory provisions, landmark judgments, and legal reasoning.
+              {dict.knowledge.corpusDesc}
             </p>
           </div>
         </div>
@@ -128,7 +129,7 @@ export default function Knowledge() {
         {/* Categories row */}
         {corpusStats?.categories && corpusStats.categories.length > 0 && (
           <div className="corpus-categories-wrap">
-            <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", marginRight: 4 }}>Categories:</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", marginRight: 4 }}>{dict.knowledge.categoriesLabel}</span>
             {corpusStats.categories.slice(0, 10).map((cat, i) => (
               <span
                 key={i}
@@ -144,7 +145,7 @@ export default function Knowledge() {
 
         {/* Quick sample queries */}
         <div className="corpus-sample-row">
-          <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)" }}>Quick Queries:</span>
+          <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)" }}>{dict.knowledge.quickQueriesLabel}</span>
           {SAMPLE_QUERIES.map((q, i) => (
             <button
               key={i}
@@ -162,17 +163,17 @@ export default function Knowledge() {
       {showAdd && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
           <div className="card" style={{ width: 480, padding: 24 }}>
-            <h3 style={{ margin: "0 0 16px", fontFamily: "var(--font-display)", fontSize: 16 }}>Add Knowledge Source</h3>
+            <h3 style={{ margin: "0 0 16px", fontFamily: "var(--font-display)", fontSize: 16 }}>{dict.knowledge.addModalTitle}</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <input className="input" placeholder="Title (e.g. Companies Act 2013, Section 166)" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-              <input className="input" placeholder="Jurisdiction" value={newJurisdiction} onChange={(e) => setNewJurisdiction(e.target.value)} />
-              <textarea className="input" placeholder="Paste the legal text here..." value={newText} onChange={(e) => setNewText(e.target.value)} rows={6} style={{ resize: "vertical", fontFamily: "var(--font-body)", fontSize: 13 }} />
+              <input className="input" placeholder={dict.knowledge.titlePh} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+              <input className="input" placeholder={dict.knowledge.jurisdictionPh} value={newJurisdiction} onChange={(e) => setNewJurisdiction(e.target.value)} />
+              <textarea className="input" placeholder={dict.knowledge.textPh} value={newText} onChange={(e) => setNewText(e.target.value)} rows={6} style={{ resize: "vertical", fontFamily: "var(--font-body)", fontSize: 13 }} />
             </div>
             {error && <p style={{ color: "#c0392b", fontSize: 12, marginTop: 8 }}>{error}</p>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
-              <button className="btn btn-sm" onClick={() => { setShowAdd(false); setError(null); }}>Cancel</button>
+              <button className="btn btn-sm" onClick={() => { setShowAdd(false); setError(null); }}>{dict.vault.cancel}</button>
               <button className="btn btn-sm btn-primary" onClick={addSource} disabled={adding || !newTitle.trim() || !newText.trim()}>
-                {adding ? "Adding…" : "Add Source"}
+                {adding ? dict.knowledge.adding : dict.knowledge.addSource}
               </button>
             </div>
           </div>
@@ -184,13 +185,13 @@ export default function Knowledge() {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
         <input
           className="knowledge-search-input"
-          placeholder="Ask any legal question across 47,789 Indian statutes & precedents..."
+          placeholder={dict.knowledge.searchPh}
           value={queryText}
           onChange={(e) => setQueryText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && runQuery()}
         />
         <button className="btn btn-sm btn-primary" onClick={() => runQuery()} disabled={querying || !queryText.trim()}>
-          {querying ? "Searching…" : "Search"}
+          {querying ? dict.knowledge.searching : dict.knowledge.searchBtn}
         </button>
       </div>
 
@@ -199,16 +200,16 @@ export default function Knowledge() {
         <div className="card" style={{ marginBottom: 28, padding: 20 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <h3 style={{ fontFamily: "var(--font-body)", fontSize: 14, fontWeight: 600, margin: 0 }}>
-              Results for: "{queryResults.query}"
+              {dict.knowledge.resultsFor} "{queryResults.query}"
             </h3>
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              {queryResults.results.length} sources matched
+              {queryResults.results.length} {dict.knowledge.sourcesMatched}
             </span>
           </div>
 
           {queryResults.results.length === 0 ? (
             <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>
-              No direct matches found. Try searching for specific legal keywords, statute names, or section numbers.
+              {dict.knowledge.noDirectMatches}
             </p>
           ) : (
             queryResults.results.map((r, i) => {
@@ -224,12 +225,12 @@ export default function Knowledge() {
                       <strong style={{ fontSize: 13, color: "var(--text)" }}>{r.title}</strong>
                       {isCorpus && (
                         <span className="badge" style={{ background: "rgba(184, 134, 11, 0.12)", color: "#8c5b0c", fontSize: 10, fontWeight: 600 }}>
-                          Indian Law Corpus
+                          {dict.knowledge.indianCorpusBadge}
                         </span>
                       )}
                     </div>
                     <span className="badge badge-green" style={{ fontSize: 10, flexShrink: 0 }}>
-                      Match: {(r.score * 100).toFixed(0)}%
+                      {dict.knowledge.matchLabel} {(r.score * 100).toFixed(0)}%
                     </span>
                   </div>
 
@@ -240,7 +241,7 @@ export default function Knowledge() {
                         {questionPart}
                       </p>
                       <p style={{ fontSize: 12, color: "var(--text)", margin: 0, lineHeight: 1.5 }}>
-                        <strong style={{ color: "var(--text-muted)" }}>Analysis: </strong>
+                        <strong style={{ color: "var(--text-muted)" }}>{dict.knowledge.analysisLabel} </strong>
                         {answerPart}
                       </p>
                     </div>
@@ -260,25 +261,25 @@ export default function Knowledge() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0 0 16px" }}>
         <div>
           <h2 style={{ fontFamily: "var(--font-body)", fontSize: 15, fontWeight: 600, margin: 0 }}>
-            Custom Workspace Sources ({sources.length})
+            {dict.knowledge.customSourcesTitle} ({sources.length})
           </h2>
           <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "2px 0 0" }}>
-            Firm-specific legal documents, agreements, or internal guidelines uploaded by your team.
+            {dict.knowledge.customSourcesDesc}
           </p>
         </div>
         <div className="vault-search-wrap">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-          <input className="vault-search-input" placeholder="Filter custom sources..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="vault-search-input" placeholder={dict.knowledge.filterPh} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
       </div>
 
       {loading ? (
-        <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0" }}>Loading sources…</div>
+        <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0" }}>{dict.knowledge.loadingSources}</div>
       ) : filtered.length === 0 ? (
         <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0", textAlign: "center" }}>
           {sources.length === 0
-            ? "No custom knowledge sources uploaded yet. Click 'Add Source' above to add private legal documents."
-            : "No sources match your filter."}
+            ? dict.knowledge.emptySources
+            : dict.knowledge.noMatchSources}
         </div>
       ) : (
         <div className="grid-4" style={{ marginBottom: 32 }}>
@@ -291,7 +292,7 @@ export default function Knowledge() {
               </p>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
                 <span className="knowledge-source-count">{s.jurisdiction}</span>
-                <button className="btn btn-sm" style={{ color: "#c0392b", fontSize: 11 }} onClick={() => deleteSource(s.id)}>Delete</button>
+                <button className="btn btn-sm" style={{ color: "#c0392b", fontSize: 11 }} onClick={() => deleteSource(s.id)}>{dict.vault.deleteBtn}</button>
               </div>
             </div>
           ))}

@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 import { vaultApi } from "../api/client";
 import AuthModal from "./AuthModal";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 /* ---- Icon components ---- */
 const PlusIcon = () => (
@@ -74,11 +76,11 @@ const LoginIcon = () => (
 );
 
 const navItems = [
-  { to: "/assistant", label: "Assistant", Icon: ChatIcon },
-  { to: "/vault", label: "Vaults", Icon: VaultIcon },
-  { to: "/knowledge", label: "Knowledge", Icon: BookIcon },
-  { to: "/dashboard", label: "Command Center", Icon: BarChartIcon },
-  { to: "/workflows", label: "Workflows", Icon: WorkflowIcon },
+  { to: "/assistant", key: "assistant", Icon: ChatIcon },
+  { to: "/vault", key: "vaults", Icon: VaultIcon },
+  { to: "/knowledge", key: "knowledge", Icon: BookIcon },
+  { to: "/dashboard", key: "commandCenter", Icon: BarChartIcon },
+  { to: "/workflows", key: "workflows", Icon: WorkflowIcon },
 ];
 
 // Generate a consistent color from a string
@@ -91,6 +93,7 @@ function stringToColor(str) {
 
 export default function Sidebar() {
   const { user, logout, isAuthenticated } = useAuth();
+  const { dict } = useLanguage();
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -118,7 +121,7 @@ export default function Sidebar() {
       <div className="sidebar-header">
         <Link to="/" className="sidebar-logo">SpecterAI</Link>
         <div className="sidebar-header-actions">
-          <button className="sidebar-icon-btn" title="Search">
+          <button className="sidebar-icon-btn" title={dict.sidebar.search}>
             <SearchIcon />
           </button>
         </div>
@@ -127,7 +130,7 @@ export default function Sidebar() {
       {/* ---- New Thread button ---- */}
       <Link to="/assistant" className="sidebar-new-btn">
         <PlusIcon />
-        New Thread
+        {dict.sidebar.newThread}
       </Link>
 
       {/* ---- Primary nav ---- */}
@@ -141,17 +144,17 @@ export default function Sidebar() {
             }
           >
             <item.Icon />
-            {item.label}
+            {dict.sidebar[item.key]}
           </NavLink>
         ))}
       </nav>
 
       {/* ---- Spaces (real vault projects) ---- */}
       <div className="sidebar-spaces">
-        <p className="sidebar-section-label">Spaces</p>
+        <p className="sidebar-section-label">{dict.sidebar.spaces}</p>
         {projects.length === 0 ? (
           <div className="sidebar-recent-item" style={{ color: "var(--sidebar-muted, #888)", fontSize: 11 }}>
-            No projects yet
+            {dict.sidebar.noProjects}
           </div>
         ) : (
           projects.map((project) => {
@@ -182,14 +185,16 @@ export default function Sidebar() {
         )}
       </div>
 
-      {/* ---- Footer: Settings + User + Auth Actions ---- */}
+      {/* ---- Footer: Language + Settings + User + Auth Actions ---- */}
       <div className="sidebar-footer">
+        <LanguageSwitcher variant="sidebar" className="mb-1" />
+
         <NavLink
           to="/settings"
           className={({ isActive }) => isActive ? "sidebar-link active" : "sidebar-link"}
         >
           <SettingsIcon />
-          Settings
+          {dict.sidebar.settings}
         </NavLink>
 
         {isAuthenticated ? (
@@ -203,10 +208,10 @@ export default function Sidebar() {
             <button
               onClick={handleLogout}
               className="sidebar-auth-action-btn sidebar-logout-btn"
-              title="Log Out of SpecterAI"
+              title={dict.sidebar.logOut}
             >
               <LogoutIcon />
-              <span>Log Out</span>
+              <span>{dict.sidebar.logOut}</span>
             </button>
           </>
         ) : (
@@ -216,7 +221,7 @@ export default function Sidebar() {
               className="sidebar-auth-action-btn sidebar-login-btn"
             >
               <LoginIcon />
-              <span>Log In</span>
+              <span>{dict.sidebar.logIn}</span>
             </button>
           </div>
         )}

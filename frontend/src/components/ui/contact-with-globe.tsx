@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { ArrowRight, Mail, Phone, Headphones, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "../../context/LanguageContext";
 import * as SeparatorPrimitive from "@radix-ui/react-separator";
 import * as d3 from "d3";
 import { feature } from "topojson-client";
@@ -692,11 +693,15 @@ interface ContactWithGlobeProps {
 }
 
 export default function ContactWithGlobe({
-  title = "Need Legal Assistance?",
-  subtitle = "Contact SpecterAI",
-  description = "Questions about Indian regulatory research, contract intelligence, or enterprise onboarding? Reach out and our team will assist you.",
+  title,
+  subtitle,
+  description,
   className,
 }: ContactWithGlobeProps) {
+  const { dict } = useLanguage();
+  const displayTitle = title ?? dict.contact.title;
+  const displaySubtitle = subtitle ?? dict.contact.subtitle;
+  const displayDescription = description ?? dict.contact.description;
   const [formState, setFormState] = useState({
     fullName: "",
     company: "",
@@ -730,7 +735,7 @@ export default function ContactWithGlobe({
             className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#ebe3d5] border border-[#3c2a1e]/20"
           >
             <span className="text-xs uppercase tracking-[0.12em] text-[#3c2a1e] font-semibold">
-              {subtitle}
+              {displaySubtitle}
             </span>
           </motion.div>
 
@@ -742,7 +747,7 @@ export default function ContactWithGlobe({
             style={{ fontFamily: "var(--font-heading)" }}
             className="text-4xl md:text-5xl lg:text-6xl font-normal uppercase tracking-[0.05em] text-[#1c1917]"
           >
-            {title}
+            {displayTitle}
           </motion.h1>
 
           <motion.p
@@ -752,7 +757,7 @@ export default function ContactWithGlobe({
             transition={{ duration: 0.9, delay: 0.3, ease: smoothEase }}
             className="text-base text-[#66615b] max-w-lg"
           >
-            {description}
+            {displayDescription}
           </motion.p>
         </div>
 
@@ -769,11 +774,10 @@ export default function ContactWithGlobe({
                 style={{ fontFamily: "var(--font-heading)" }}
                 className="text-2xl font-normal uppercase tracking-[0.04em] text-[#1c1917]"
               >
-                Let&apos;s Talk
+                {dict.contact.letsTalk}
               </h2>
               <p className="text-sm text-[#66615b] leading-relaxed max-w-xs">
-                Connect with our Indian legal intelligence &amp; compliance desk
-                via any channel below. We typically reply within one business day.
+                {dict.contact.talkDesc}
               </p>
             </div>
 
@@ -829,11 +833,10 @@ export default function ContactWithGlobe({
                 style={{ fontFamily: "var(--font-heading)" }}
                 className="text-xl font-normal uppercase tracking-[0.04em] text-[#1c1917] mb-1"
               >
-                Send a message
+                {dict.contact.formTitle}
               </h3>
               <p className="text-sm text-[#66615b]">
-                Share your compliance, contract analysis, or enterprise inquiry
-                and we&apos;ll get back to you promptly.
+                {dict.contact.formSubtitle}
               </p>
             </div>
 
@@ -843,13 +846,14 @@ export default function ContactWithGlobe({
               <div className="rounded-xl border border-[#3c2a1e]/20 bg-[#f5f1eb] p-6 flex flex-col gap-3 text-left">
                 <div className="flex items-center gap-2 text-[#3c2a1e] font-semibold text-sm">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  Inquiry received
+                  {dict.contact.receivedTitle}
                 </div>
                 <p className="text-sm text-[#66615b] leading-relaxed">
-                  Thank you, <span className="font-medium text-[#1c1917]">{formState.fullName}</span>.
-                  Our SpecterAI team will reply to{" "}
+                  {dict.contact.receivedPrefix}{" "}
+                  <span className="font-medium text-[#1c1917]">{formState.fullName}</span>.{" "}
+                  {dict.contact.receivedMiddle}{" "}
                   <span className="font-medium text-[#1c1917]">{formState.email}</span>{" "}
-                  within one business day. For urgent matters, email{" "}
+                  {dict.contact.receivedSuffix}{" "}
                   <a href="mailto:hello@specterai.co" className="underline text-[#3c2a1e]">
                     hello@specterai.co
                   </a>.
@@ -862,7 +866,7 @@ export default function ContactWithGlobe({
                   }}
                   className="w-fit h-10 px-6 rounded-full font-semibold text-xs uppercase tracking-widest bg-[#3c2a1e] hover:bg-[#2a1c14] text-[#faf7f2]"
                 >
-                  Send another message
+                  {dict.contact.sendAnother}
                 </Button>
               </div>
             ) : (
@@ -870,7 +874,7 @@ export default function ContactWithGlobe({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-2">
                     <label className="text-xs font-semibold tracking-widest uppercase text-[#7a7267]">
-                      Full Name
+                      {dict.contact.fullName}
                     </label>
                     <input
                       type="text"
@@ -879,13 +883,13 @@ export default function ContactWithGlobe({
                       onChange={(e) =>
                         setFormState((prev) => ({ ...prev, fullName: e.target.value }))
                       }
-                      placeholder="Aarav Sharma"
+                      placeholder={dict.contact.fullNamePh}
                       className="w-full bg-[#f5f1eb]/80 border border-[#3c2a1e]/15 rounded-xl px-4 py-2.5 text-sm text-[#1c1917] placeholder:text-[#9a948c] outline-none focus:border-[#3c2a1e] focus:ring-2 focus:ring-[#3c2a1e]/10 transition-all duration-200"
                     />
                   </div>
                   <div className="flex flex-col gap-2">
                     <label className="text-xs font-semibold tracking-widest uppercase text-[#7a7267]">
-                      Company / Firm
+                      {dict.contact.company}
                     </label>
                     <input
                       type="text"
@@ -893,7 +897,7 @@ export default function ContactWithGlobe({
                       onChange={(e) =>
                         setFormState((prev) => ({ ...prev, company: e.target.value }))
                       }
-                      placeholder="Acme Ventures Pvt. Ltd."
+                      placeholder={dict.contact.companyPh}
                       className="w-full bg-[#f5f1eb]/80 border border-[#3c2a1e]/15 rounded-xl px-4 py-2.5 text-sm text-[#1c1917] placeholder:text-[#9a948c] outline-none focus:border-[#3c2a1e] focus:ring-2 focus:ring-[#3c2a1e]/10 transition-all duration-200"
                     />
                   </div>
@@ -901,7 +905,7 @@ export default function ContactWithGlobe({
 
                 <div className="flex flex-col gap-2">
                   <label className="text-xs font-semibold tracking-widest uppercase text-[#7a7267]">
-                    Work Email
+                    {dict.contact.workEmail}
                   </label>
                   <input
                     type="email"
@@ -910,14 +914,14 @@ export default function ContactWithGlobe({
                     onChange={(e) =>
                       setFormState((prev) => ({ ...prev, email: e.target.value }))
                     }
-                    placeholder="aarav@company.in"
+                    placeholder={dict.contact.workEmailPh}
                     className="w-full bg-[#f5f1eb]/80 border border-[#3c2a1e]/15 rounded-xl px-4 py-2.5 text-sm text-[#1c1917] placeholder:text-[#9a948c] outline-none focus:border-[#3c2a1e] focus:ring-2 focus:ring-[#3c2a1e]/10 transition-all duration-200"
                   />
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <label className="text-xs font-semibold tracking-widest uppercase text-[#7a7267]">
-                    Message
+                    {dict.contact.message}
                   </label>
                   <textarea
                     required
@@ -925,7 +929,7 @@ export default function ContactWithGlobe({
                     onChange={(e) =>
                       setFormState((prev) => ({ ...prev, message: e.target.value }))
                     }
-                    placeholder="Tell us about your compliance research or contract review needs..."
+                    placeholder={dict.contact.messagePh}
                     rows={4}
                     className="w-full bg-[#f5f1eb]/80 border border-[#3c2a1e]/15 rounded-xl px-4 py-3 text-sm text-[#1c1917] placeholder:text-[#9a948c] outline-none focus:border-[#3c2a1e] focus:ring-2 focus:ring-[#3c2a1e]/10 resize-none transition-all duration-200"
                   />
@@ -935,7 +939,7 @@ export default function ContactWithGlobe({
                   type="submit"
                   className="w-fit h-11 px-8 rounded-full font-semibold text-xs uppercase tracking-widest bg-[#3c2a1e] hover:bg-[#2a1c14] text-[#faf7f2] group"
                 >
-                  Submit
+                  {dict.contact.submit}
                   <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </Button>
               </>

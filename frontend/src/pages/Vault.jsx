@@ -1,60 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { vaultApi } from "../api/client";
+import { useLanguage } from "../context/LanguageContext";
 import { FrostedFolderLookbook } from "@/components/ui/frosted-folder-lookbook";
 
-const STARTER_MATTERS = [
-  {
-    code: "Template 01",
-    title: "MSA & Vendor Contracts",
-    detail: "Click to create project",
-    badge: "Contracts",
-    previewLines: [
-      "Master Services Agreement",
-      "Data Processing Addendum",
-      "Indemnity & Liability Caps",
-      "Termination & SLA Schedule",
-    ],
-  },
-  {
-    code: "Template 02",
-    title: "Corporate & Cap Table",
-    detail: "Click to create project",
-    badge: "Governance",
-    previewLines: [
-      "Shareholders' Agreement",
-      "Board & EGM Resolutions",
-      "ROC Compliance Filings",
-      "Articles of Association",
-    ],
-  },
-  {
-    code: "Template 03",
-    title: "Employment & ESOPs",
-    detail: "Click to create project",
-    badge: "Employment",
-    previewLines: [
-      "Executive Employment Deed",
-      "ESOP Plan & Grant Letters",
-      "IP Assignment & NDA",
-      "Non-Solicit Covenants",
-    ],
-  },
-  {
-    code: "Template 04",
-    title: "Regulatory Filings",
-    detail: "Click to create project",
-    badge: "Regulatory",
-    previewLines: [
-      "DPDP Act Consent Notice",
-      "FEMA / RBI Reporting",
-      "GST & Tax Assessments",
-      "Sectoral License Dossier",
-    ],
-  },
-];
-
 export default function Vault() {
+  const { dict } = useLanguage();
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [allDocs, setAllDocs] = useState([]);
@@ -100,7 +51,7 @@ export default function Vault() {
 
   const deleteProject = async (id, e) => {
     e.stopPropagation();
-    if (!window.confirm("Delete this project and all its documents?")) return;
+    if (!window.confirm(dict.vault.confirmDeleteProject)) return;
     try {
       await vaultApi.deleteProject(id);
       setProjects((prev) => prev.filter((p) => p.id !== id));
@@ -112,7 +63,7 @@ export default function Vault() {
 
   const folderSheets = useMemo(() => {
     if (projects.length === 0) {
-      return STARTER_MATTERS.map((tpl) => ({
+      return dict.vault.starterMatters.map((tpl) => ({
         ...tpl,
         onClick: () => {
           setNewName(tpl.title);
@@ -126,18 +77,18 @@ export default function Vault() {
       const firstTag = projectDocs.find((d) => d.doc_type_tag)?.doc_type_tag;
       const count = p.file_count ?? projectDocs.length;
       return {
-        code: `Matter 0${idx + 1}`,
+        code: `${dict.vault.matterPrefix} 0${idx + 1}`,
         title: p.name,
-        detail: `${count} file${count === 1 ? "" : "s"} · ${p.type || "private"}`,
-        badge: firstTag || p.type || "Vault",
+        detail: `${count} ${count === 1 ? dict.vault.fileSingular : dict.vault.filePlural} · ${p.type || "private"}`,
+        badge: firstTag || p.type || dict.vault.title,
         previewLines:
           projectDocs.length > 0
             ? projectDocs.slice(0, 4).map((d) => d.filename)
-            : ["No files uploaded yet", "Click to open project"],
+            : [dict.vault.noFilesYet, dict.vault.clickToOpen],
         onClick: () => navigate(`/vault/${p.id}`),
       };
     });
-  }, [projects, allDocs, navigate]);
+  }, [projects, allDocs, navigate, dict]);
 
   const filtered = projects.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase())
@@ -148,9 +99,9 @@ export default function Vault() {
       {/* Header */}
       <div className="vault-header">
         <div className="vault-header-left">
-          <h1 className="page-title">Vault</h1>
+          <h1 className="page-title">{dict.vault.title}</h1>
           <span className="vault-file-count">
-            {projects.length} project{projects.length !== 1 ? "s" : ""}
+            {projects.length} {projects.length !== 1 ? dict.vault.projectPlural : dict.vault.projectSingular}
           </span>
         </div>
         <div className="page-actions">
@@ -159,7 +110,7 @@ export default function Vault() {
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-            New Project
+            {dict.vault.newProject}
           </button>
         </div>
       </div>
@@ -167,18 +118,18 @@ export default function Vault() {
       {/* Interactive Frosted Vault Dossier */}
       <div className="rounded-2xl overflow-hidden shadow-[0_14px_40px_rgba(28,25,23,0.12)] border border-[rgba(60,42,30,0.12)] mb-7">
         <FrostedFolderLookbook
-          title="Vault"
+          title={dict.vault.title}
           subtitle={
             projects.length > 0
-              ? `${projects.length} active legal project${projects.length === 1 ? "" : "s"}`
-              : "Confidential Legal Archive"
+              ? `${projects.length} ${projects.length === 1 ? dict.vault.projectSingular : dict.vault.projectPlural}`
+              : dict.vault.dossierSubtitleEmpty
           }
-          line={`SpecterAI · ${allDocs.length} indexed document${allDocs.length === 1 ? "" : "s"}`}
-          footer="Privileged & Encrypted"
+          line={`SpecterAI · ${allDocs.length} ${allDocs.length === 1 ? dict.vault.fileSingular : dict.vault.filePlural}`}
+          footer={dict.vault.dossierFooter}
           wordmark="Specter"
           sheets={folderSheets}
-          openLabel="Open vault dossier"
-          closeLabel="Close vault dossier"
+          openLabel={dict.vault.openDossier}
+          closeLabel={dict.vault.closeDossier}
           height="460px"
         />
       </div>
@@ -198,12 +149,12 @@ export default function Vault() {
         >
           <div className="card" style={{ width: 360, padding: 24 }}>
             <h3 style={{ margin: "0 0 16px", fontFamily: "var(--font-display)", fontSize: 16 }}>
-              New Project
+              {dict.vault.newProject}
             </h3>
             <input
               className="input"
               style={{ width: "100%", marginBottom: 12 }}
-              placeholder="Project name"
+              placeholder={dict.vault.projectNamePh}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && createProject()}
@@ -218,14 +169,14 @@ export default function Vault() {
                   setError(null);
                 }}
               >
-                Cancel
+                {dict.vault.cancel}
               </button>
               <button
                 className="btn btn-sm btn-primary"
                 onClick={createProject}
                 disabled={creating || !newName.trim()}
               >
-                {creating ? "Creating…" : "Create"}
+                {creating ? dict.vault.creating : dict.vault.create}
               </button>
             </div>
           </div>
@@ -236,7 +187,7 @@ export default function Vault() {
       <div className="vault-files-section">
         <div className="vault-files-header">
           <h2 style={{ fontFamily: "var(--font-body)", fontSize: 15, fontWeight: 600, margin: 0 }}>
-            Projects
+            {dict.vault.projectsTitle}
           </h2>
           <div className="vault-files-meta">
             <div className="vault-search-wrap">
@@ -246,35 +197,35 @@ export default function Vault() {
               </svg>
               <input
                 className="vault-search-input"
-                placeholder="Search"
+                placeholder={dict.vault.searchPh}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
             <button className="btn btn-sm" onClick={loadProjects}>
-              ⟳ Refresh
+              {dict.vault.refresh}
             </button>
           </div>
         </div>
 
         {loading ? (
           <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0" }}>
-            Loading projects…
+            {dict.vault.loadingProjects}
           </div>
         ) : filtered.length === 0 ? (
           <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0", textAlign: "center" }}>
             {projects.length === 0
-              ? "No projects yet. Create your first project to get started."
-              : "No projects match your search."}
+              ? dict.vault.emptyProjects
+              : dict.vault.noMatchProjects}
           </div>
         ) : (
           <table className="data-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Files</th>
-                <th>Created</th>
+                <th>{dict.vault.colName}</th>
+                <th>{dict.vault.colType}</th>
+                <th>{dict.vault.colFiles}</th>
+                <th>{dict.vault.colCreated}</th>
                 <th></th>
               </tr>
             </thead>
@@ -306,7 +257,7 @@ export default function Vault() {
                       style={{ color: "#c0392b" }}
                       onClick={(e) => deleteProject(p.id, e)}
                     >
-                      Delete
+                      {dict.vault.deleteBtn}
                     </button>
                   </td>
                 </tr>

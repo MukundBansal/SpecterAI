@@ -17,246 +17,35 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import "./Home.css";
 
 const smoothEase = [0.25, 0.1, 0.25, 1] as const;
 
-type FeatureModule = {
-  id: string;
-  label: string;
-  badge: string;
-  title: string;
-  summary: string;
-  route: string;
-  icon: typeof MessageSquareText;
-  highlights: string[];
-  previewTitle: string;
-  previewSubtitle: string;
-  previewItems: { title: string; meta: string; status: string }[];
+const MODULE_ICONS: Record<string, typeof MessageSquareText> = {
+  assistant: MessageSquareText,
+  vault: FolderLock,
+  knowledge: BookOpen,
+  workflows: GitBranch,
+  contracts: BarChart3,
 };
 
-const MODULES: FeatureModule[] = [
-  {
-    id: "assistant",
-    label: "Assistant",
-    badge: "Cited Legal Q&A",
-    title: "AI Legal Assistant",
-    summary:
-      "Ask complex legal and compliance questions grounded in your uploaded Vault files and Indian statutory corpus, with persistent conversation threads and source citations.",
-    route: "/assistant",
-    icon: MessageSquareText,
-    highlights: [
-      "Scoped Q&A across specific Vault projects or full workspace",
-      "Source-cited answers backed by Indian statutes & uploaded contracts",
-      "Multi-turn thread history with instant context switching",
-      "Fast synthesis powered by Groq LLM inference",
-    ],
-    previewTitle: "Thread: Series A Indemnity Review",
-    previewSubtitle: "Grounded in Vault · MSA_Vendor_2026.pdf",
-    previewItems: [
-      {
-        title: "Section 73 & 74 — Indian Contract Act, 1872",
-        meta: "Statutory cap & liquidated damages enforceability",
-        status: "Cited",
-      },
-      {
-        title: "Clause 8.2 — Limitation of Liability",
-        meta: "1-month fee cap flagged below standard 12-month floor",
-        status: "Risk Flag",
-      },
-      {
-        title: "Clause 15 — Governing Law & Seat",
-        meta: "Foreign seat vs. domestic arbitration enforceability",
-        status: "Reviewed",
-      },
-    ],
-  },
-  {
-    id: "vault",
-    label: "Vault",
-    badge: "Document Dossiers",
-    title: "Encrypted Legal Vault",
-    summary:
-      "Organize matter files into isolated project dossiers. Upload PDFs, Word documents, and text records with automatic text extraction, LLM type classification, and vector indexing.",
-    route: "/vault",
-    icon: FolderLock,
-    highlights: [
-      "Matter-based projects with private workspace isolation",
-      "Automatic PDF, DOCX, DOC, and TXT parsing on upload",
-      "Auto-tagging across Contracts, Governance, Employment & Tax",
-      "Interactive frosted dossier inspection and instant file search",
-    ],
-    previewTitle: "Dossier: NeoScale Diligence Room",
-    previewSubtitle: "4 indexed files · Auto-classified",
-    previewItems: [
-      {
-        title: "Shareholders_Agreement_Final.pdf",
-        meta: "Corporate Governance · Extracted & indexed",
-        status: "Contracts",
-      },
-      {
-        title: "Form_PAS3_Allotment_RoC.pdf",
-        meta: "Statutory Filing · Companies Act 2013",
-        status: "Regulatory",
-      },
-      {
-        title: "ESOP_Trust_Deed_2025.docx",
-        meta: "Employment · Vesting & grant schedule",
-        status: "Employment",
-      },
-    ],
-  },
-  {
-    id: "knowledge",
-    label: "Knowledge",
-    badge: "Indian Law Corpus",
-    title: "Statutory Knowledge Base",
-    summary:
-      "Search across curated Indian statutory frameworks—IPC, CrPC, Indian Contract Act, Companies Act 2013, Constitution, and NI Act—or ingest custom internal legal playbooks.",
-    route: "/knowledge",
-    icon: BookOpen,
-    highlights: [
-      "Full-text & semantic search over Indian legal corpus",
-      "One-click sample queries for common statutory sections",
-      "Add custom jurisdiction notes, memos, and precedents",
-      "Live corpus statistics and source management",
-    ],
-    previewTitle: "Query: Section 166 Companies Act, 2013",
-    previewSubtitle: "Jurisdiction: India · Statutory Reference",
-    previewItems: [
-      {
-        title: "Fiduciary Duties of Directors",
-        meta: "Act in good faith to promote objects of the company",
-        status: "Sec 166(2)",
-      },
-      {
-        title: "Duty of Reasonable Care & Skill",
-        meta: "Independent judgment and avoidance of undue gain",
-        status: "Sec 166(3)",
-      },
-      {
-        title: "Conflict of Interest Prohibition",
-        meta: "Penalty between ₹1,00,000 and ₹5,00,000 for contravention",
-        status: "Sec 166(7)",
-      },
-    ],
-  },
-  {
-    id: "workflows",
-    label: "Workflows",
-    badge: "Multi-Step Pipelines",
-    title: "Automated Legal Workflows",
-    summary:
-      "Run structured, repeatable legal analysis pipelines—from clause-by-clause Contract Review to Companies Act Due Diligence Checklists and SEBI/RBI/DPDP Compliance Audits.",
-    route: "/workflows",
-    icon: GitBranch,
-    highlights: [
-      "Pre-built templates for Contracts, M&A Diligence & Compliance",
-      "Configurable multi-step blocks with custom focus prompts",
-      "Executive-ready markdown reports generated per run",
-      "Full run history and audit trail across your workspace",
-    ],
-    previewTitle: "Pipeline: DPDP Act 2023 Compliance Audit",
-    previewSubtitle: "3-stage workflow execution",
-    previewItems: [
-      {
-        title: "Step 1 · Regulatory Framework",
-        meta: "Scope: Consent Notices, Fiduciary Duties & Transfers",
-        status: "Complete",
-      },
-      {
-        title: "Step 2 · Gap Analyzer",
-        meta: "Scanned 14 clauses against MeitY rule requirements",
-        status: "Complete",
-      },
-      {
-        title: "Step 3 · Compliance Scorecard",
-        meta: "2 remediation items · Executive report exported",
-        status: "Ready",
-      },
-    ],
-  },
-  {
-    id: "contracts",
-    label: "Command Center",
-    badge: "Telemetry & Playbooks",
-    title: "Playbooks & Command Center",
-    summary:
-      "Define custom contract review playbooks, populate structured Review Tables across Vault documents, and track workspace-wide legal activity in real time.",
-    route: "/dashboard",
-    icon: BarChart3,
-    highlights: [
-      "Custom rule playbooks with automated verdict logic",
-      "Structured extraction into multi-column Review Tables",
-      "Real-time metrics for documents, threads, and workflow runs",
-      "Audit event feed for team accountability",
-    ],
-    previewTitle: "Workspace Telemetry",
-    previewSubtitle: "Live operational overview",
-    previewItems: [
-      {
-        title: "Playbook Pass Rate",
-        meta: "Automated clause checks against internal standards",
-        status: "Tracked",
-      },
-      {
-        title: "Review Table Extraction",
-        meta: "Governing law, indemnity caps & renewal terms",
-        status: "Structured",
-      },
-      {
-        title: "Workspace Audit Log",
-        meta: "Uploads, workflow runs & research events logged",
-        status: "Live",
-      },
-    ],
-  },
-];
-
-const CAPABILITIES = [
-  {
-    icon: Scale,
-    title: "Grounded in Indian Law",
-    description:
-      "Purpose-built around Indian statutes—Companies Act 2013, Indian Contract Act 1872, DPDP Act 2023, SEBI LODR, RBI FEMA, and CrPC/IPC.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Workspace Isolation",
-    description:
-      "Every organization operates inside its own authenticated workspace with JWT-secured APIs and isolated Vault document collections.",
-  },
-  {
-    icon: FileSearch,
-    title: "Instant Document Ingestion",
-    description:
-      "Upload PDF, DOCX, or plain-text agreements and immediately extract text, auto-classify document types, and query inside Assistant.",
-  },
-  {
-    icon: Table2,
-    title: "Structured Review Tables",
-    description:
-      "Turn dozens of unstructured contracts into comparable rows and columns for diligence, renewal tracking, and liability audits.",
-  },
-  {
-    icon: Sparkles,
-    title: "Zero-Fluff Synthesis",
-    description:
-      "Clear legal memos and risk flags formatted cleanly with citations—built for founders, in-house counsel, and compliance teams.",
-  },
-  {
-    icon: GitBranch,
-    title: "Composable Workflows",
-    description:
-      "Start from battle-tested legal templates or assemble custom multi-step workflows tailored to your firm's review standards.",
-  },
+const CAPABILITY_ICONS = [
+  Scale,
+  ShieldCheck,
+  FileSearch,
+  Table2,
+  Sparkles,
+  GitBranch,
 ];
 
 export default function Features() {
   const { isAuthenticated, logout } = useAuth();
+  const { dict } = useLanguage();
   const navigate = useNavigate();
   const [navScrolled, setNavScrolled] = useState(false);
-  const [activeId, setActiveId] = useState(MODULES[0].id);
+  const [activeId, setActiveId] = useState("assistant");
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -265,8 +54,9 @@ export default function Features() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const activeModule = MODULES.find((m) => m.id === activeId) ?? MODULES[0];
-  const ActiveIcon = activeModule.icon;
+  const modules = dict.features.modules;
+  const activeModule = modules.find((m) => m.id === activeId) ?? modules[0];
+  const ActiveIcon = MODULE_ICONS[activeModule.id] ?? MessageSquareText;
 
   return (
     <div className="landing min-h-screen flex flex-col bg-[#f5f1eb] text-[#1c1917]">
@@ -277,36 +67,37 @@ export default function Features() {
         </Link>
         <div className="nav-links">
           <Link to="/" className="nav-link">
-            Home
+            {dict.nav.home}
           </Link>
           <Link to="/features" className="nav-link active">
-            Features
+            {dict.nav.features}
           </Link>
           <Link to="/about" className="nav-link">
-            About
+            {dict.nav.about}
           </Link>
           <Link to="/contact" className="nav-link">
-            Contact
+            {dict.nav.contact}
           </Link>
         </div>
         <div
           className="nav-actions"
           style={{ display: "flex", alignItems: "center", gap: 10 }}
         >
+          <LanguageSwitcher variant="nav" />
           {isAuthenticated ? (
             <>
               <button
                 className="nav-secondary-btn"
                 onClick={() => navigate("/assistant")}
               >
-                Dashboard ↗
+                {dict.nav.dashboard}
               </button>
               <button
                 className="nav-logout-btn"
                 onClick={logout}
-                title="Sign out"
+                title={dict.nav.logOut}
               >
-                Log Out
+                {dict.nav.logOut}
               </button>
             </>
           ) : (
@@ -315,13 +106,13 @@ export default function Features() {
                 className="nav-secondary-btn"
                 onClick={() => navigate("/login")}
               >
-                Log In
+                {dict.nav.logIn}
               </button>
               <button
                 className="nav-cta-pill"
                 onClick={() => navigate("/signup")}
               >
-                Get Started
+                {dict.nav.getStarted}
               </button>
             </>
           )}
@@ -339,7 +130,7 @@ export default function Features() {
             className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#ebe3d5] border border-[#3c2a1e]/20 mb-5"
           >
             <span className="text-xs uppercase tracking-[0.14em] text-[#3c2a1e] font-semibold">
-              Platform Capabilities
+              {dict.features.badge}
             </span>
           </motion.div>
 
@@ -350,7 +141,7 @@ export default function Features() {
             style={{ fontFamily: "var(--font-heading)" }}
             className="text-4xl sm:text-5xl lg:text-6xl font-normal uppercase tracking-[0.04em] text-[#1c1917] max-w-4xl mx-auto"
           >
-            Legal Intelligence Engineered for Precision
+            {dict.features.heroTitle}
           </motion.h1>
 
           <motion.p
@@ -359,9 +150,7 @@ export default function Features() {
             transition={{ duration: 0.8, delay: 0.2, ease: smoothEase }}
             className="mt-5 text-base sm:text-lg text-[#66615b] max-w-2xl mx-auto leading-relaxed"
           >
-            From encrypted matter vaults to Indian statutory RAG and multi-step
-            compliance workflows, SpecterAI unifies every stage of legal research
-            and contract analysis.
+            {dict.features.heroSubtitle}
           </motion.p>
 
           <motion.div
@@ -375,14 +164,14 @@ export default function Features() {
               onClick={() => navigate(isAuthenticated ? "/assistant" : "/signup")}
               className="inline-flex items-center gap-2 h-11 px-7 rounded-full bg-[#3c2a1e] hover:bg-[#2a1c14] text-[#faf7f2] text-xs font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer"
             >
-              {isAuthenticated ? "Open Workspace" : "Get Started"}
+              {isAuthenticated ? dict.features.openWorkspace : dict.features.getStarted}
               <ArrowRight className="w-4 h-4" />
             </button>
             <Link
               to="/contact"
               className="inline-flex items-center gap-2 h-11 px-7 rounded-full border border-[#3c2a1e]/25 hover:border-[#3c2a1e] text-[#1c1917] text-xs font-semibold uppercase tracking-[0.12em] transition-colors"
             >
-              Request Demo
+              {dict.features.requestDemo}
             </Link>
           </motion.div>
         </section>
@@ -390,8 +179,8 @@ export default function Features() {
         {/* Interactive Module Spotlight */}
         <section className="mx-auto max-w-6xl px-5 sm:px-8 mt-16">
           <div className="flex flex-wrap items-center justify-center gap-2.5 mb-8">
-            {MODULES.map((mod) => {
-              const Icon = mod.icon;
+            {modules.map((mod) => {
+              const Icon = MODULE_ICONS[mod.id] ?? MessageSquareText;
               const isSelected = mod.id === activeModule.id;
               return (
                 <button
@@ -452,8 +241,8 @@ export default function Features() {
                   className="inline-flex items-center gap-2 h-10 px-6 rounded-full bg-[#3c2a1e] hover:bg-[#2a1c14] text-[#faf7f2] text-xs font-semibold uppercase tracking-[0.1em] transition-colors cursor-pointer"
                 >
                   {isAuthenticated
-                    ? `Open ${activeModule.label}`
-                    : `Try ${activeModule.label}`}
+                    ? `${dict.features.openPrefix} ${activeModule.label}`
+                    : `${dict.features.tryPrefix} ${activeModule.label}`}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -465,7 +254,7 @@ export default function Features() {
                 <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/10">
                   <div>
                     <p className="text-xs uppercase tracking-[0.12em] text-[#d4a96a] font-semibold">
-                      {activeModule.label} Preview
+                      {activeModule.label} {dict.features.previewLabel}
                     </p>
                     <p className="text-base font-medium text-[#faf7f2] mt-1">
                       {activeModule.previewTitle}
@@ -508,19 +297,19 @@ export default function Features() {
         <section className="mx-auto max-w-6xl px-5 sm:px-8 mt-20">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <p className="text-xs uppercase tracking-[0.14em] text-[#3c2a1e] font-semibold mb-2">
-              Why SpecterAI
+              {dict.features.whyLabel}
             </p>
             <h2
               style={{ fontFamily: "var(--font-heading)" }}
               className="text-3xl sm:text-4xl font-normal uppercase tracking-[0.04em] text-[#1c1917]"
             >
-              Everything Legal Teams Need in One Workspace
+              {dict.features.whyTitle}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {CAPABILITIES.map((cap, idx) => {
-              const Icon = cap.icon;
+            {dict.features.capabilities.map((cap, idx) => {
+              const Icon = CAPABILITY_ICONS[idx % CAPABILITY_ICONS.length];
               return (
                 <motion.div
                   key={cap.title}
@@ -562,17 +351,16 @@ export default function Features() {
           <div className="rounded-3xl bg-[#3c2a1e] text-[#faf7f2] px-6 py-12 sm:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="max-w-xl">
               <p className="text-xs uppercase tracking-[0.14em] text-[#d4a96a] font-semibold mb-2">
-                Start Today
+                {dict.features.ctaBadge}
               </p>
               <h2
                 style={{ fontFamily: "var(--font-heading)", color: "#faf7f2" }}
                 className="text-2xl sm:text-3xl font-normal uppercase tracking-[0.04em]"
               >
-                Bring AI Legal Clarity to Your Organization
+                {dict.features.ctaTitle}
               </h2>
               <p className="text-sm text-[#faf7f2]/75 mt-2">
-                Create a private workspace in seconds or speak with our team
-                about enterprise onboarding.
+                {dict.features.ctaDesc}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -583,14 +371,14 @@ export default function Features() {
                 }
                 className="inline-flex items-center gap-2 h-11 px-7 rounded-full bg-[#faf7f2] hover:bg-[#ebe3d5] text-[#1c1917] text-xs font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer"
               >
-                {isAuthenticated ? "Go to Dashboard" : "Create Account"}
+                {isAuthenticated ? dict.features.goToDashboard : dict.features.createAccount}
                 <ArrowRight className="w-4 h-4" />
               </button>
               <Link
                 to="/contact"
                 className="inline-flex items-center h-11 px-6 rounded-full border border-[#faf7f2]/30 hover:border-[#faf7f2] text-[#faf7f2] text-xs font-semibold uppercase tracking-[0.12em] transition-colors"
               >
-                Contact Us
+                {dict.home.contactUs}
               </Link>
             </div>
           </div>
@@ -602,20 +390,20 @@ export default function Features() {
         <span className="footer-logo">SpecterAI</span>
         <div className="footer-links">
           <Link to="/" className="footer-link">
-            Home
+            {dict.nav.home}
           </Link>
           <Link to="/features" className="footer-link">
-            Features
+            {dict.nav.features}
           </Link>
           <Link to="/about" className="footer-link">
-            About
+            {dict.nav.about}
           </Link>
           <Link to="/contact" className="footer-link">
-            Contact
+            {dict.nav.contact}
           </Link>
         </div>
         <span className="footer-copy">
-          © {new Date().getFullYear()} SpecterAI. All rights reserved.
+          © {new Date().getFullYear()} SpecterAI. {dict.nav.rights}
         </span>
       </footer>
     </div>

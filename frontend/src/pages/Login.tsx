@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Lock, Mail, User, Briefcase } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 
 interface AuthContextValue {
   login: (email: string, password: string) => Promise<unknown>;
@@ -24,6 +26,7 @@ interface LoginProps {
 export default function Login({ initialMode = "login", className }: LoginProps) {
   const { login, register, isAuthenticated, loading: authLoading } =
     useAuth() as AuthContextValue;
+  const { dict } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -76,12 +79,12 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
 
   const handleGoogleClick = () => {
     setError("");
-    setNotice("Google sign-in is not configured yet. Please continue with email and password.");
+    setNotice(dict.auth.googleNotice);
   };
 
   const handleForgotPassword = () => {
     setError("");
-    setNotice("Need to reset your password? Reach out to support@specterai.co for assistance.");
+    setNotice(dict.auth.forgotNotice);
   };
 
   const toggleMode = () => {
@@ -117,19 +120,22 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
 
         <div className="absolute bottom-10 left-10 right-10 text-[#faf7f2]">
           <p className="text-xs uppercase tracking-[0.14em] text-[#faf7f2]/80 mb-2">
-            Indian Legal Intelligence
+            {dict.auth.leftLabel}
           </p>
           <p
             style={{ fontFamily: "var(--font-heading)" }}
             className="text-2xl lg:text-3xl leading-snug tracking-[0.02em]"
           >
-            Precision compliance research &amp; contract analysis.
+            {dict.auth.leftHeadline}
           </p>
         </div>
       </div>
 
       {/* Right auth form panel */}
-      <div className="w-full md:w-1/2 flex flex-col items-center justify-center px-6 py-12 bg-[#faf7f2]">
+      <div className="w-full md:w-1/2 relative flex flex-col items-center justify-center px-6 py-12 bg-[#faf7f2]">
+        <div className="absolute top-6 right-6">
+          <LanguageSwitcher variant="nav" />
+        </div>
         <div className="md:hidden mb-8">
           <Link
             to="/"
@@ -148,12 +154,10 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
             style={{ fontFamily: "var(--font-heading)" }}
             className="text-4xl text-[#1c1917] font-normal tracking-[0.03em]"
           >
-            {mode === "login" ? "Sign in" : "Sign up"}
+            {mode === "login" ? dict.auth.signIn : dict.auth.signUp}
           </h2>
           <p className="text-sm text-[#66615b] mt-2.5 text-center">
-            {mode === "login"
-              ? "Welcome back! Please sign in to continue"
-              : "Create your SpecterAI legal workspace"}
+            {mode === "login" ? dict.auth.signInSub : dict.auth.signUpSub}
           </p>
 
           <button
@@ -179,13 +183,13 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
                 d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
               />
             </svg>
-            <span>Continue with Google</span>
+            <span>{dict.auth.continueGoogle}</span>
           </button>
 
           <div className="flex items-center gap-4 w-full my-5">
             <div className="w-full h-px bg-[#3c2a1e]/15" />
             <p className="text-nowrap text-xs text-[#66615b]">
-              {mode === "login" ? "or sign in with email" : "or sign up with email"}
+              {mode === "login" ? dict.auth.orSignInEmail : dict.auth.orSignUpEmail}
             </p>
             <div className="w-full h-px bg-[#3c2a1e]/15" />
           </div>
@@ -200,7 +204,7 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
             <div className="w-full mb-4 rounded-xl border border-[#3c2a1e]/20 bg-[#ebe3d5]/60 px-4 py-2.5 text-xs text-[#3c2a1e]">
               {notice}{" "}
               <Link to="/contact" className="underline font-medium">
-                Contact support
+                {dict.auth.contactSupport}
               </Link>
             </div>
           )}
@@ -211,7 +215,7 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
                 <User className="w-4 h-4 text-[#66615b] shrink-0" />
                 <input
                   type="text"
-                  placeholder="Full name"
+                  placeholder={dict.auth.fullNamePh}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="bg-transparent text-[#1c1917] placeholder-[#9a948c] outline-none text-sm w-full h-full"
@@ -223,7 +227,7 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
                 <Briefcase className="w-4 h-4 text-[#66615b] shrink-0" />
                 <input
                   type="text"
-                  placeholder="Workspace name"
+                  placeholder={dict.auth.workspacePh}
                   value={workspace}
                   onChange={(e) => setWorkspace(e.target.value)}
                   className="bg-transparent text-[#1c1917] placeholder-[#9a948c] outline-none text-sm w-full h-full"
@@ -236,7 +240,7 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
             <Mail className="w-4 h-4 text-[#66615b] shrink-0" />
             <input
               type="email"
-              placeholder="Email id"
+              placeholder={dict.auth.emailPh}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="bg-transparent text-[#1c1917] placeholder-[#9a948c] outline-none text-sm w-full h-full"
@@ -248,7 +252,7 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
             <Lock className="w-4 h-4 text-[#66615b] shrink-0" />
             <input
               type={showPassword ? "text" : "password"}
-              placeholder="Password"
+              placeholder={dict.auth.passwordPh}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               minLength={6}
@@ -274,14 +278,14 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                 />
-                <span className="text-sm">Remember me</span>
+                <span className="text-sm">{dict.auth.rememberMe}</span>
               </label>
               <button
                 type="button"
                 onClick={handleForgotPassword}
                 className="text-sm underline hover:text-[#1c1917] transition-colors cursor-pointer bg-transparent border-0 p-0"
               >
-                Forgot password?
+                {dict.auth.forgotPassword}
               </button>
             </div>
           )}
@@ -293,21 +297,21 @@ export default function Login({ initialMode = "login", className }: LoginProps) 
           >
             {submitting
               ? mode === "login"
-                ? "Signing in..."
-                : "Creating account..."
+                ? dict.auth.signingIn
+                : dict.auth.creatingAccount
               : mode === "login"
-              ? "Login"
-              : "Create Account"}
+              ? dict.auth.loginBtn
+              : dict.auth.createAccountBtn}
           </button>
 
           <p className="text-[#66615b] text-sm mt-5">
-            {mode === "login" ? "Don't have an account? " : "Already have an account? "}
+            {mode === "login" ? `${dict.auth.noAccount} ` : `${dict.auth.hasAccount} `}
             <button
               type="button"
               onClick={toggleMode}
               className="text-[#3c2a1e] font-medium hover:underline cursor-pointer bg-transparent border-0 p-0"
             >
-              {mode === "login" ? "Sign up" : "Sign in"}
+              {mode === "login" ? dict.auth.signUp : dict.auth.signIn}
             </button>
           </p>
         </form>

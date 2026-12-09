@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function AuthModal({ onClose, onSuccess, initialMode = "login" }) {
   const { login, register } = useAuth();
+  const { dict } = useLanguage();
   const [mode, setMode] = useState(initialMode); // "login" | "register"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,12 +42,12 @@ export default function AuthModal({ onClose, onSuccess, initialMode = "login" })
         </button>
 
         <h2 className="auth-title">
-          {mode === "login" ? "Welcome Back" : "Create Account"}
+          {mode === "login" ? dict.auth.modalWelcome : dict.auth.modalCreate}
         </h2>
         <p className="auth-subtitle">
           {mode === "login"
-            ? "Sign in to continue to SpecterAI"
-            : "Get started with SpecterAI"}
+            ? dict.auth.modalSubLogin
+            : dict.auth.modalSubRegister}
         </p>
 
         {error && <div className="auth-error">{error}</div>}
@@ -54,30 +56,30 @@ export default function AuthModal({ onClose, onSuccess, initialMode = "login" })
           {mode === "register" && (
             <>
               <div className="auth-field">
-                <label className="auth-label">Full Name</label>
+                <label className="auth-label">{dict.auth.fullNameLabel}</label>
                 <input
                   className="auth-input"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="John Doe"
+                  placeholder={dict.contact.fullNamePh}
                   required
                 />
               </div>
               <div className="auth-field">
-                <label className="auth-label">Workspace Name</label>
+                <label className="auth-label">{dict.auth.workspaceLabel}</label>
                 <input
                   className="auth-input"
                   type="text"
                   value={workspace}
                   onChange={(e) => setWorkspace(e.target.value)}
-                  placeholder="My Workspace"
+                  placeholder={dict.auth.workspacePh}
                 />
               </div>
             </>
           )}
           <div className="auth-field">
-            <label className="auth-label">Email</label>
+            <label className="auth-label">{dict.auth.emailLabel}</label>
             <input
               className="auth-input"
               type="email"
@@ -88,7 +90,7 @@ export default function AuthModal({ onClose, onSuccess, initialMode = "login" })
             />
           </div>
           <div className="auth-field">
-            <label className="auth-label">Password</label>
+            <label className="auth-label">{dict.auth.passwordLabel}</label>
             <input
               className="auth-input"
               type="password"
@@ -102,26 +104,26 @@ export default function AuthModal({ onClose, onSuccess, initialMode = "login" })
 
           <button className="auth-submit" type="submit" disabled={loading}>
             {loading
-              ? "Please wait..."
+              ? dict.auth.pleaseWait
               : mode === "login"
-              ? "Sign In"
-              : "Create Account"}
+              ? dict.auth.signInBtn
+              : dict.auth.createAccountBtn}
           </button>
         </form>
 
         <p className="auth-switch">
           {mode === "login" ? (
             <>
-              Don't have an account?{" "}
+              {dict.auth.noAccount}{" "}
               <button onClick={() => { setMode("register"); setError(""); }}>
-                Sign Up
+                {dict.auth.signUp}
               </button>
             </>
           ) : (
             <>
-              Already have an account?{" "}
+              {dict.auth.hasAccount}{" "}
               <button onClick={() => { setMode("login"); setError(""); }}>
-                Sign In
+                {dict.auth.signInBtn}
               </button>
             </>
           )}

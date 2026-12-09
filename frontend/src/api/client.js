@@ -198,13 +198,14 @@ export const chatApi = {
   createThread: (title = null, module = "assistant") =>
     apiPost("/api/chat/threads", { title, module }),
   getThread: (id) => apiGet(`/api/chat/threads/${id}`),
-  sendMessage: (threadId, content, signal = null, vaultProjectId = null, vaultScopeName = null) =>
+  sendMessage: (threadId, content, signal = null, vaultProjectId = null, vaultScopeName = null, language = "en") =>
     apiPost(
       `/api/chat/threads/${threadId}/messages`,
       {
         content,
         vault_project_id: vaultProjectId,
         vault_scope_name: vaultScopeName,
+        language,
       },
       signal
     ),

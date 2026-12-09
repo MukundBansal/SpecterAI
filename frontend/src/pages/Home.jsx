@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import "./Home.css";
 
 
@@ -8,6 +10,7 @@ import "./Home.css";
 
 export default function Home() {
   const { isAuthenticated, logout } = useAuth();
+  const { dict } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [navScrolled, setNavScrolled] = useState(false);
@@ -58,28 +61,29 @@ export default function Home() {
       <nav className={`landing-nav${navScrolled ? " scrolled" : ""}`}>
         <Link to="/" className="nav-logo">SpecterAI</Link>
         <div className="nav-links">
-          <a href="#hero" className="nav-link active">Home</a>
-          <Link to="/features" className="nav-link">Features</Link>
-          <Link to="/about" className="nav-link">About</Link>
-          <Link to="/contact" className="nav-link">Contact</Link>
+          <a href="#hero" className="nav-link active">{dict.nav.home}</a>
+          <Link to="/features" className="nav-link">{dict.nav.features}</Link>
+          <Link to="/about" className="nav-link">{dict.nav.about}</Link>
+          <Link to="/contact" className="nav-link">{dict.nav.contact}</Link>
         </div>
         <div className="nav-actions" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <LanguageSwitcher variant="nav" />
           {isAuthenticated ? (
             <>
               <button className="nav-secondary-btn" onClick={() => navigate("/assistant")}>
-                Dashboard ↗
+                {dict.nav.dashboard}
               </button>
-              <button className="nav-logout-btn" onClick={logout} title="Sign out">
-                Log Out
+              <button className="nav-logout-btn" onClick={logout} title={dict.nav.logOut}>
+                {dict.nav.logOut}
               </button>
             </>
           ) : (
             <>
               <button className="nav-secondary-btn" onClick={() => navigate("/login")}>
-                Log In
+                {dict.nav.logIn}
               </button>
               <button className="nav-cta-pill" onClick={() => navigate("/signup")}>
-                Get Started
+                {dict.nav.getStarted}
               </button>
             </>
           )}
@@ -89,12 +93,12 @@ export default function Home() {
       {/* ---- HERO ---- */}
       <section className="hero" id="hero">
         {/* Background watermark */}
-        <div className="hero-watermark" aria-hidden="true">LAWYER</div>
+        <div className="hero-watermark" aria-hidden="true">{dict.home.watermark}</div>
 
         {/* Centered heading */}
         <h1 className="hero-heading">
-          High Quality Legal<br />
-          Intelligence
+          {dict.home.heroTitle1}<br />
+          {dict.home.heroTitle2}
         </h1>
 
         {/* Center stage — statue */}
@@ -109,16 +113,14 @@ export default function Home() {
         {/* Left side content */}
         <div className="hero-left">
           <p className="hero-small-text">
-            Specialist AI-powered Legal<br />
-            Intelligence and Compliance Tools.
+            {dict.home.heroLeft1}<br />
+            {dict.home.heroLeft2}
           </p>
         </div>
 
         {/* Right side content */}
         <p className="hero-right-text">
-          Our platform leverages over 60 years of combined legal
-          knowledge. We have powered compliance research for
-          over 10,000 legal queries.
+          {dict.home.heroRight}
         </p>
 
         {/* Gavel accent — bottom left */}
@@ -150,11 +152,8 @@ export default function Home() {
       {/* ---- PRACTICE AREAS ---- */}
       <section className="practice-section" id="features" ref={addRevealRef}>
         <div className="practice-header reveal" ref={addRevealRef}>
-          <h2>The Area Where We<br />Practise Law</h2>
-          <p>
-            We offer a wide range of services to our customers and we
-            go the extra length to make sure justice is served.
-          </p>
+          <h2>{dict.home.practiceTitle1}<br />{dict.home.practiceTitle2}</h2>
+          <p>{dict.home.practiceSub}</p>
         </div>
         <div className="practice-cards">
           <div className="practice-card reveal" ref={addRevealRef}>
@@ -165,8 +164,8 @@ export default function Home() {
                 <line x1="12" y1="12" x2="12" y2="20" />
               </svg>
             </div>
-            <h3>Business Law</h3>
-            <p>There are various forms of legal business entities ranging from the sole trader.</p>
+            <h3>{dict.home.bizTitle}</h3>
+            <p>{dict.home.bizDesc}</p>
           </div>
           <div className="practice-card reveal reveal-delay-1" ref={addRevealRef}>
             <div className="practice-icon">
@@ -175,8 +174,8 @@ export default function Home() {
                 <path d="M12 8v8m-4-4h8" />
               </svg>
             </div>
-            <h3>Criminal Law</h3>
-            <p>Criminal law is the body of law that relates to crime. Conduct perceived as threatening, harmful.</p>
+            <h3>{dict.home.crimTitle}</h3>
+            <p>{dict.home.crimDesc}</p>
           </div>
           <div className="practice-card reveal reveal-delay-2" ref={addRevealRef}>
             <div className="practice-icon">
@@ -187,8 +186,8 @@ export default function Home() {
                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
             </div>
-            <h3>Family Law</h3>
-            <p>Family law is a legal practice area that focuses on issues involving family relationships.</p>
+            <h3>{dict.home.famTitle}</h3>
+            <p>{dict.home.famDesc}</p>
           </div>
         </div>
       </section>
@@ -199,18 +198,14 @@ export default function Home() {
         <img src="/hammer2.png" alt="Gavel" className="attorneys-gavel" />
 
         <div className="attorneys-header reveal" ref={addRevealRef}>
-          <h2>Meet Your Always-On<br />AI Legal Assistant</h2>
+          <h2>{dict.home.attorneysTitle1}<br />{dict.home.attorneysTitle2}</h2>
         </div>
 
         <div className="attorneys-inner reveal" ref={addRevealRef}>
           <div className="attorneys-text">
-            <h4>Legal Expert on Demand</h4>
-            <p>
-              Get instant, reliable legal guidance 24/7. Our AI assistant
-              has been trained on the most comprehensive legal database,
-              providing you with accurate insights for every scenario.
-            </p>
-            <a href="#contact" className="attorneys-link">Learn More</a>
+            <h4>{dict.home.attorneysSubTitle}</h4>
+            <p>{dict.home.attorneysDesc}</p>
+            <a href="#contact" className="attorneys-link">{dict.home.learnMore}</a>
           </div>
 
           <div className="attorneys-visual">
@@ -222,20 +217,20 @@ export default function Home() {
               <span className="stat-circle">
                 <span className="stat-number">90%</span>
               </span>
-              <span className="stat-label">Legal Solution</span>
+              <span className="stat-label">{dict.home.statSolution}</span>
             </div>
             <div className="stat-badge stat-badge-mid">
               <span className="stat-circle">
                 <span className="stat-number">98%</span>
               </span>
-              <span className="stat-label">Project Success</span>
+              <span className="stat-label">{dict.home.statSuccess}</span>
             </div>
             <div className="stat-badge stat-badge-bottom">
               <span className="stat-circle">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c0392b" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>
               </span>
               <span className="stat-number-small">550+</span>
-              <span className="stat-label">Project Done</span>
+              <span className="stat-label">{dict.home.statDone}</span>
             </div>
           </div>
         </div>
@@ -245,11 +240,9 @@ export default function Home() {
       <section className="benefits-section" ref={addRevealRef}>
         <div className="benefits-inner reveal" ref={addRevealRef}>
           <div className="benefits-left">
-            <h2>What Benefits<br />Will You Get<br />From Us?</h2>
-            <p>
-              We provide high quality law service for you with best integrated people.
-            </p>
-            <Link to="/assistant" className="benefits-btn">Get Started</Link>
+            <h2>{dict.home.benefitsTitle1}<br />{dict.home.benefitsTitle2}<br />{dict.home.benefitsTitle3}</h2>
+            <p>{dict.home.benefitsDesc}</p>
+            <Link to="/assistant" className="benefits-btn">{dict.nav.getStarted}</Link>
           </div>
 
           <div className="benefits-center">
@@ -261,16 +254,16 @@ export default function Home() {
 
           <div className="benefits-right">
             <div className="benefit-item">
-              <h4>Legal representation</h4>
-              <p>This can include criminal defence, civil litigation, and various legal negotiations.</p>
+              <h4>{dict.home.benefit1Title}</h4>
+              <p>{dict.home.benefit1Desc}</p>
             </div>
             <div className="benefit-item">
-              <h4>Allegations</h4>
-              <p>You have a right to know every detail of the allegations.</p>
+              <h4>{dict.home.benefit2Title}</h4>
+              <p>{dict.home.benefit2Desc}</p>
             </div>
             <div className="benefit-item">
-              <h4>Support</h4>
-              <p>Our team is available 24/7 to provide help and guidance.</p>
+              <h4>{dict.home.benefit3Title}</h4>
+              <p>{dict.home.benefit3Desc}</p>
             </div>
           </div>
         </div>
@@ -279,20 +272,20 @@ export default function Home() {
       {/* ---- CONTACT CTA ---- */}
       <section className="contact-cta" id="contact" ref={addRevealRef}>
         <div className="contact-cta-inner reveal" ref={addRevealRef}>
-          <h2>Need Legal Assistance?</h2>
+          <h2>{dict.home.ctaTitle}</h2>
           <div className="contact-row">
             <Link to="/contact" className="contact-pill">
               <svg className="contact-pill-bg" viewBox="0 0 140 44" preserveAspectRatio="none">
                 <path d="M 0 0 L 140 0 L 132 22 L 140 44 L 0 44 L 8 22 Z" fill="transparent" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.4" />
               </svg>
-              <span>Contact Us</span>
+              <span>{dict.home.contactUs}</span>
             </Link>
             <span className="contact-arrow" aria-hidden="true">
               <svg width="140" height="12" viewBox="0 0 140 12" fill="none">
                 <path d="M0 6H138M138 6L133 1M138 6L133 11" stroke="currentColor" strokeWidth="0.8" />
               </svg>
             </span>
-            <span className="contact-talk">Let's Talk</span>
+            <span className="contact-talk">{dict.home.letsTalk}</span>
           </div>
           <a href="mailto:hello@specterai.co" className="contact-email">hello@specterai.co</a>
         </div>
@@ -302,13 +295,13 @@ export default function Home() {
       <footer className="landing-footer">
         <span className="footer-logo">SpecterAI</span>
         <div className="footer-links">
-          <a href="#hero" className="footer-link">Home</a>
-          <Link to="/features" className="footer-link">Features</Link>
-          <Link to="/about" className="footer-link">About</Link>
-          <Link to="/contact" className="footer-link">Contact</Link>
+          <a href="#hero" className="footer-link">{dict.nav.home}</a>
+          <Link to="/features" className="footer-link">{dict.nav.features}</Link>
+          <Link to="/about" className="footer-link">{dict.nav.about}</Link>
+          <Link to="/contact" className="footer-link">{dict.nav.contact}</Link>
         </div>
         <span className="footer-copy">
-          © {new Date().getFullYear()} SpecterAI. All rights reserved.
+          © {new Date().getFullYear()} SpecterAI. {dict.nav.rights}
         </span>
       </footer>
     </div>
