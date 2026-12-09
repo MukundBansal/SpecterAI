@@ -11,6 +11,7 @@ import Vault from "./pages/Vault";
 import VaultProject from "./pages/VaultProject";
 import Knowledge from "./pages/Knowledge";
 import Workflows from "./pages/Workflows";
+import ComplianceCalendar from "./pages/ComplianceCalendar";
 import Dashboard from "./pages/Dashboard";
 import Space from "./pages/Space";
 import Settings from "./pages/Settings";
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="/vault/:id" element={<VaultProject />} />
           <Route path="/knowledge" element={<Knowledge />} />
           <Route path="/workflows" element={<Workflows />} />
+          <Route path="/calendar" element={<ComplianceCalendar />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/spaces/:id" element={<Space />} />
           <Route path="/settings" element={<Settings />} />

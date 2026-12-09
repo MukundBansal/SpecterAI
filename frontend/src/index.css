@@ -3,6 +3,8 @@
 @theme inline {
   --color-background: #f5f1eb;
   --color-foreground: #1c1917;
+  --color-card: #faf7f2;
+  --color-card-foreground: #1c1917;
   --color-primary: #3c2a1e;
   --color-primary-foreground: #faf7f2;
   --color-secondary: #ebe4d8;
