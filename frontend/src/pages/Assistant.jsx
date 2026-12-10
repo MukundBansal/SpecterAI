@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useLocation } from "react-router-dom";
 import { chatApi, vaultApi, knowledgeApi } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
 import { useSpeechToText } from "../hooks/useSpeechToText";
@@ -53,6 +54,7 @@ const SUGGESTIONS = [
 
 export default function Assistant() {
   const { lang, dict } = useLanguage();
+  const location = useLocation();
   const [threads, setThreads] = useState([]);
   const [activeThread, setActiveThread] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -258,12 +260,35 @@ export default function Assistant() {
     }
   };
 
-  const startNewThread = () => {
+  const startNewThread = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    if (isListening) {
+      stopListening();
+    }
+    clearSpeechError();
+    setSending(false);
     setActiveThread(null);
     setMessages([]);
     setInput("");
     setLinkedVault(null);
-  };
+    setPdfMode(false);
+    setError(null);
+    setActiveFlyout(null);
+    setTimeout(() => textareaRef.current?.focus(), 0);
+  }, [clearSpeechError, isListening, stopListening]);
+
+  // Trigger a fresh thread whenever Sidebar "New Thread" is clicked
+  const newThreadAt = location.state?.newThreadAt;
+  const lastHandledNewThreadRef = useRef(null);
+  useEffect(() => {
+    if (newThreadAt && lastHandledNewThreadRef.current !== newThreadAt) {
+      lastHandledNewThreadRef.current = newThreadAt;
+      startNewThread();
+    }
+  }, [newThreadAt, startNewThread]);
 
   // Tool buttons action handlers
   const handleToolClick = (toolId) => {

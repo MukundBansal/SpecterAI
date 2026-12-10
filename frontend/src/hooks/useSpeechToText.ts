@@ -273,12 +273,14 @@ export function useSpeechToText(onTranscript: (text: string) => void) {
     };
   }, [cleanupStream]);
 
+  const clearSpeechError = useCallback(() => setError(null), []);
+
   return {
     isListening,
     isTranscribing,
     interimText,
     speechError: error,
-    clearSpeechError: () => setError(null),
+    clearSpeechError,
     toggleListening,
     stopListening,
   };
