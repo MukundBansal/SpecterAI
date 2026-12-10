@@ -5,6 +5,7 @@ Keeps enums and collection-name constants; provides plain-dict constructors.
 import uuid
 from datetime import datetime
 from enum import Enum
+from typing import Optional
 
 
 def gen_uuid() -> str:
@@ -80,7 +81,7 @@ def new_user(
     workspace_id: str,
     role: str = "owner",
     auth_provider: str = "password",
-    firebase_uid: str | None = None,
+    firebase_uid: Optional[str] = None,
 ) -> dict:
     doc = {
         "_id": gen_uuid(),
