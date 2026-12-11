@@ -278,8 +278,9 @@ def send_message(
     # ----------------------------------------------------------------
     # RAG Stage 2: Indian Law Statutory & Precedent Corpus
     # ----------------------------------------------------------------
-    should_search_corpus = True
-    if vault_docs_found > 0:
+    is_off_topic = llm_service.is_coding_or_non_legal_query(clean_query)
+    should_search_corpus = not is_off_topic
+    if should_search_corpus and vault_docs_found > 0:
         statute_signals = [
             "section", "act", "law", "statute", "legal", "rbi", "ipc", "crpc",
             "cpc", "constitution", "court", "compliance", "penalty", "enforceable",
@@ -305,7 +306,7 @@ def send_message(
     # ----------------------------------------------------------------
     # RAG Stage 3: Qdrant Vector Search & KnowledgeSources fallback
     # ----------------------------------------------------------------
-    if not context_chunks:
+    if not context_chunks and not is_off_topic:
         try:
             search_results = vector_service.search_similar(query=clean_query, top_k=3)
             for hit in search_results:
@@ -348,6 +349,8 @@ def send_message(
             output_format=req_format,
         )
         ai_content = result["answer"]
+        if result.get("sources_used", 0) == 0 and is_off_topic:
+            cited_sources = []
         step_log.append({"done": True, "text": "Response generated"})
         if req_format == "pdf":
             step_log.append({"done": True, "text": "Formatted legal document for PDF download"})
@@ -446,12 +449,16 @@ def download_message_pdf(
     if not thread:
         raise HTTPException(status_code=404, detail="Thread not found")
 
-    pdf_bytes, filename = pdf_service.render_legal_pdf(
-        content=msg.get("content", ""),
-        title=msg.get("pdf_title") or thread.get("title"),
-        language=msg.get("language") or "en",
-        generated_at=msg.get("created_at"),
-    )
+    try:
+        pdf_bytes, filename = pdf_service.render_legal_pdf(
+            content=msg.get("content", ""),
+            title=msg.get("pdf_title") or thread.get("title"),
+            language=msg.get("language") or "en",
+            generated_at=msg.get("created_at"),
+        )
+    except Exception as e:
+        logger.error(f"PDF rendering failed for message {message_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate PDF: {str(e)}")
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -467,11 +474,15 @@ def export_custom_pdf(
     """Render arbitrary legal text into a downloadable PDF document."""
     if not body.content or not body.content.strip():
         raise HTTPException(status_code=400, detail="Document content is empty")
-    pdf_bytes, filename = pdf_service.render_legal_pdf(
-        content=body.content,
-        title=body.title,
-        language=body.language or "en",
-    )
+    try:
+        pdf_bytes, filename = pdf_service.render_legal_pdf(
+            content=body.content,
+            title=body.title,
+            language=body.language or "en",
+        )
+    except Exception as e:
+        logger.error(f"Custom PDF export failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate PDF: {str(e)}")
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

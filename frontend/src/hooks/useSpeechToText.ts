@@ -38,8 +38,10 @@ interface SpeechRecognitionInstance {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
 
+let _nativeSpeechUnavailable = false;
+
 function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === "undefined") return null;
+  if (_nativeSpeechUnavailable || typeof window === "undefined") return null;
   const win = window as unknown as {
     SpeechRecognition?: SpeechRecognitionCtor;
     webkitSpeechRecognition?: SpeechRecognitionCtor;
@@ -109,15 +111,24 @@ export function useSpeechToText(onTranscript: (text: string) => void) {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          channelCount: 1,
+        },
+      });
       streamRef.current = stream;
       chunksRef.current = [];
 
       const mimeOptions = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
       const supportedMime = mimeOptions.find((m) => MediaRecorder.isTypeSupported(m));
       const recorder = supportedMime
-        ? new MediaRecorder(stream, { mimeType: supportedMime })
-        : new MediaRecorder(stream);
+        ? new MediaRecorder(stream, {
+            mimeType: supportedMime,
+            audioBitsPerSecond: 24000,
+          })
+        : new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
 
       recorderRef.current = recorder;
       modeRef.current = "recorder";
@@ -155,7 +166,7 @@ export function useSpeechToText(onTranscript: (text: string) => void) {
         }
       };
 
-      recorder.start();
+      recorder.start(250);
       setIsListening(true);
       setError(null);
     } catch {
@@ -212,6 +223,7 @@ export function useSpeechToText(onTranscript: (text: string) => void) {
           event.error === "service-not-allowed" ||
           event.error === "network"
         ) {
+          _nativeSpeechUnavailable = true;
           try {
             recognition.abort();
           } catch {

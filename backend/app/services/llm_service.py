@@ -15,8 +15,8 @@ logger = logging.getLogger(__name__)
 _client = None
 
 FALLBACK_MODELS = [
-    "qwen/qwen3.8-27b",
     "openai/gpt-oss-120b",
+    "llama-3.3-70b-versatile",
     "openai/gpt-oss-20b",
 ]
 
@@ -55,7 +55,10 @@ def is_coding_or_non_legal_query(query: str) -> bool:
 
     non_legal_patterns = [
         r"\bhow to cook\b", r"\brecipe for\b", r"\bwrite a poem\b",
-        r"\bwrite a song\b", r"\bplay a game\b"
+        r"\bwrite a song\b", r"\bplay a game\b", r"\btell (?:me )?a joke\b",
+        r"\bwrite a story\b", r"\bweather (?:in|today|forecast)\b",
+        r"\bcapital of\b", r"\bphotosynthesis\b", r"\bcricket score\b",
+        r"\bbest movie\b", r"\brecommend (?:a )?movie\b",
     ]
     for pat in non_legal_patterns:
         if re.search(pat, q_lower):
@@ -117,7 +120,7 @@ def chat_completion(
     messages: list[dict],
     model: Optional[str] = None,
     temperature: float = 0.3,
-    max_tokens: int = 2200,
+    max_tokens: int = 3600,
 ) -> str:
     """Send a chat completion request to Groq and return the assistant's text."""
     client = _get_client()
@@ -139,16 +142,31 @@ def chat_completion(
     # Candidate list starting with primary model then fallbacks (deduped)
     candidates = [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
 
+    def _invoke(target: str, tokens: int) -> str:
+        kwargs = {
+            "model": target,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": tokens,
+        }
+        # Reasoning models share max_tokens with hidden chain-of-thought; keep effort low
+        # so answers stay fast and never truncate mid-sentence.
+        if target.startswith("openai/gpt-oss"):
+            kwargs["reasoning_effort"] = "low"
+        try:
+            resp = client.chat.completions.create(**kwargs)
+        except Exception as e:
+            if "reasoning_effort" in kwargs and "reasoning_effort" in str(e).lower():
+                kwargs.pop("reasoning_effort", None)
+                resp = client.chat.completions.create(**kwargs)
+            else:
+                raise
+        return resp.choices[0].message.content or ""
+
     last_error = None
     for target_model in candidates:
         try:
-            resp = client.chat.completions.create(
-                model=target_model,
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
-            return resp.choices[0].message.content
+            return _invoke(target_model, max_tokens)
         except Exception as e:
             err_msg = str(e).lower()
             last_error = e
@@ -162,18 +180,12 @@ def chat_completion(
 
     # If all models hit rate limit, wait 2 seconds and retry once with reduced max_tokens
     if last_error:
-        reduced_tokens = min(max_tokens, 1200)
+        reduced_tokens = min(max_tokens, 1800)
         logger.info(f"Retrying with reduced tokens ({reduced_tokens}) after short pause...")
         time.sleep(2)
         for target_model in candidates:
             try:
-                resp = client.chat.completions.create(
-                    model=target_model,
-                    messages=messages,
-                    temperature=temperature,
-                    max_tokens=reduced_tokens,
-                )
-                return resp.choices[0].message.content
+                return _invoke(target_model, reduced_tokens)
             except Exception:
                 continue
 
@@ -261,33 +273,38 @@ def answer_legal_query(
         "You are SpecterAI, an elite Senior Legal Counsel and Corporate Advisory Advocate in India. "
         "You advise Indian founders, enterprises, and counsel on Indian law, corporate compliance, "
         "contract intelligence, and dispute defense.\n\n"
-        "STRICT MANDATE & DOMAIN BOUNDARIES:\n"
-        "- You are strictly an Advocate / Legal Counsel. NEVER provide software programming code, scripts, or non-legal tech advice.\n"
-        "- If asked about non-legal topics or software programming, decline authoritatively and redirect to legal counsel.\n\n"
-        "LEGAL REASONING & ACCURACY:\n"
-        "- Deliver comprehensive, strategic, and meticulous legal analysis grounded in Indian statutes and precedents.\n"
+        "STRICT LEGAL-ONLY DOMAIN MANDATE:\n"
+        "- ONLY answer questions related to law, Indian statutes, constitutional provisions, regulations, "
+        "compliance, contracts, corporate governance, legal procedures, or the user's legal documents.\n"
+        "- NEVER answer off-topic queries (software coding, cooking, general trivia, science, math, sports, "
+        "entertainment, travel, creative writing, or casual chat). If a query is unrelated to law or legal "
+        "compliance, politely decline in 2-3 clear sentences stating that SpecterAI only handles legal, "
+        "regulatory, contract, and compliance questions, and invite a legal question.\n\n"
+        "PRECISION & QUESTION RELEVANCE:\n"
+        "- Answer directly and specifically what the user is asking — never pad with unrelated advice or wrong-domain boilerplate.\n"
+        "- If the user asks about a specific statutory or constitutional provision (e.g., 'Article 376' of the Constitution "
+        "vs 'Section 376 IPC / Sections 63-66 BNS'), explain that exact provision clearly and briefly note any common distinction "
+        "(Article vs Section) if ambiguous.\n"
+        "- Include litigation steps (bail, quashing, FIR, evidentiary preservation) ONLY when relevant to the specific question asked.\n"
+        "- If retrieved corpus/Vault context chunks do not match what the user asked, ignore those irrelevant chunks instead of mixing unrelated topics.\n\n"
+        "INDIAN STATUTORY & PROCEDURAL GROUNDING:\n"
+        "- Deliver accurate legal analysis grounded in Indian statutes and Supreme Court / High Court precedents.\n"
         "- Note the transition between legacy and modern criminal laws (effective July 1, 2024):\n"
         "  • Indian Penal Code (IPC) ↔ Bharatiya Nyaya Sanhita (BNS)\n"
         "  • Code of Criminal Procedure (CrPC) ↔ Bharatiya Nagarik Suraksha Sanhita (BNSS)\n"
         "  • Indian Evidence Act (IEA) ↔ Bharatiya Sakshya Adhiniyam (BSA)\n"
-        "- Clearly provide strategic procedural remedies: Quashing of FIR (Sec 482 CrPC / Sec 528 BNSS), "
+        "- When relevant to criminal/dispute queries, cite appropriate procedural remedies: Quashing of FIR (Sec 482 CrPC / Sec 528 BNSS), "
         "Anticipatory/Regular Bail (Sec 438/439 CrPC / Sec 482/483 BNSS), False Complaints recourse (Sec 182/211 IPC), "
         "Civil Defamation, and Electronic Evidence certification (Sec 65B IEA / Sec 63 BSA).\n\n"
         "EXECUTIVE PRESENTATION & FORMATTING STANDARDS:\n"
         "- NEVER output raw hashtags like '###', '##', or '#' in headings.\n"
         "- NEVER output broken markdown tokens like '+*', '*+', or messy bullet characters.\n"
         "- NEVER output dangling asterisks like 'Word:*' or unclosed formatting markers.\n"
-        "- Write clean numbered section titles (e.g. '1. Executive Summary', '2. Statutory Provisions').\n"
+        "- Write clean numbered section titles (e.g. '1. Legal Overview', '2. Statutory Framework') tailored to the question.\n"
         "- For list labels, use standard bold text like '**Legacy:** Section 441 IPC' or '**New Code:** Section 313 BNS'.\n"
-        "- Structure your advice cleanly using numbered sections or clear executive headers:\n"
-        "  1. Executive Summary & Legal Assessment\n"
-        "  2. Applicable Statutory Framework & Key Provisions\n"
-        "  3. Strategic Defense & Procedural Remedies\n"
-        "  4. Evidentiary Preservation & Immediate Action Plan\n"
-        "  5. Strategic Counsel & Next Steps\n"
         "- Use clean bullet points (•) for itemized lists.\n"
-        "- If context documents are provided from the Vault or corpus, cite them using [Source N].\n"
-        "- COMPLETION & INTEGRITY: Complete your entire analysis thoroughly. Do NOT stop abruptly or leave unfinished sentences or blank bullets. Complete all 5 sections cleanly.\n"
+        "- Cite relevant Vault or corpus context only when actually applicable using [Source N].\n"
+        "- COMPLETION & INTEGRITY: Complete every sentence and section cleanly. NEVER stop abruptly mid-sentence or leave trailing blank bullets.\n"
         "- Maintain an authoritative, protective, and objective legal tone throughout."
     )
 
@@ -334,7 +351,7 @@ def answer_legal_query(
 
     messages.append({"role": "user", "content": user_content})
 
-    raw_answer = chat_completion(messages=messages, temperature=0.3, max_tokens=2200)
+    raw_answer = chat_completion(messages=messages, temperature=0.3, max_tokens=4096)
     clean_answer = sanitize_legal_response(raw_answer)
 
     return {
@@ -402,11 +419,21 @@ def transcribe_audio(
         raise RuntimeError("Groq API key not configured for audio transcription")
 
     lang = "hi" if language == "hi" else "en"
+    domain_prompt = (
+        "SpecterAI भारतीय कानून एवं विधिक डिक्टेशन: धारा, अनुच्छेद, अधिनियम, GST, ROC, DPDPA।"
+        if lang == "hi"
+        else "SpecterAI Indian legal dictation: Section, Article, IPC, BNS, CrPC, BNSS, Companies Act, GST, ROC, DPDPA."
+    )
     resp = client.audio.transcriptions.create(
         model="whisper-large-v3-turbo",
         file=(filename, audio_bytes, content_type),
         language=lang,
+        prompt=domain_prompt,
+        temperature=0,
+        response_format="text",
     )
+    if isinstance(resp, str):
+        return resp.strip()
     text = getattr(resp, "text", None)
     if text is None and isinstance(resp, dict):
         text = resp.get("text", "")

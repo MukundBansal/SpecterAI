@@ -10,7 +10,15 @@ from typing import Optional
 from fpdf import FPDF
 
 
+_BUNDLED_FONT = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "assets", "fonts", "Kohinoor.ttc")
+)
+
 _FONT_CANDIDATES = [
+    _BUNDLED_FONT,
+    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/System/Library/Fonts/Kohinoor.ttc",
     "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
     "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
@@ -27,6 +35,29 @@ def _pick_unicode_font() -> Optional[str]:
 def _strip_unsupported_chars(text: str) -> str:
     """Remove emojis / astral-plane symbols outside BMP so PDF fonts never fail."""
     return "".join(ch for ch in text if ord(ch) <= 0xFFFF)
+
+
+_LATIN1_REPLACEMENTS = str.maketrans({
+    "\u2022": "-",
+    "\u2014": "-",
+    "\u2013": "-",
+    "\u2018": "'",
+    "\u2019": "'",
+    "\u201c": '"',
+    "\u201d": '"',
+    "\u2026": "...",
+    "\u2194": "<->",
+    "\u20b9": "Rs.",
+    "\u00a7": "Sec.",
+    "\u00a0": " ",
+})
+
+
+def _font_safe_text(text: str, use_unicode: bool) -> str:
+    cleaned = _strip_unsupported_chars(text or "")
+    if use_unicode:
+        return cleaned
+    return cleaned.translate(_LATIN1_REPLACEMENTS).encode("latin-1", "replace").decode("latin-1")
 
 
 def _strip_inline_markdown(text: str) -> str:
@@ -66,25 +97,34 @@ class _SpecterLegalPDF(FPDF):
         self.language = "hi" if language == "hi" else "en"
         self.unicode_font_path = unicode_font_path
         self.font_family_name = "Helvetica"
+        self.has_unicode_font = False
 
         self.set_margins(20, 22, 20)
         self.set_auto_page_break(auto=True, margin=20)
 
         if unicode_font_path:
-            self.add_font("SpecterUnicode", "", unicode_font_path)
-            self.add_font("SpecterUnicode", "B", unicode_font_path)
-            self.set_text_shaping(True)
-            self.font_family_name = "SpecterUnicode"
+            try:
+                self.add_font("SpecterUnicode", "", unicode_font_path)
+                self.add_font("SpecterUnicode", "B", unicode_font_path)
+                self.set_text_shaping(True)
+                self.font_family_name = "SpecterUnicode"
+                self.has_unicode_font = True
+            except Exception:
+                self.font_family_name = "Helvetica"
+                self.has_unicode_font = False
+
+    def safe(self, text: str) -> str:
+        return _font_safe_text(text, self.has_unicode_font)
 
     def header(self):
         self.set_font(self.font_family_name, "", 8.5)
         self.set_text_color(102, 97, 91)
         header_label = (
             "SPECTERAI  |  विधिक दस्तावेज़"
-            if self.language == "hi"
+            if self.language == "hi" and self.has_unicode_font
             else "SPECTERAI  |  LEGAL DOCUMENTATION"
         )
-        self.cell(0, 5, header_label, align="L")
+        self.cell(0, 5, self.safe(header_label), align="L")
         self.ln(6)
         self.set_draw_color(60, 42, 30)
         self.set_line_width(0.4)
@@ -101,17 +141,17 @@ class _SpecterLegalPDF(FPDF):
         self.set_text_color(120, 114, 108)
         footer_left = (
             "SpecterAI विधिक बुद्धिमत्ता • गोपनीय"
-            if self.language == "hi"
+            if self.language == "hi" and self.has_unicode_font
             else "SpecterAI Legal Intelligence • Confidential"
         )
         page_label = (
             f"पृष्ठ {self.page_no()} / {{nb}}"
-            if self.language == "hi"
+            if self.language == "hi" and self.has_unicode_font
             else f"Page {self.page_no()} of {{nb}}"
         )
-        self.cell(0, 6, footer_left, align="L")
+        self.cell(0, 6, self.safe(footer_left), align="L")
         self.set_x(20)
-        self.cell(0, 6, page_label, align="R")
+        self.cell(0, 6, self.safe(page_label), align="R")
 
 
 def render_legal_pdf(
@@ -138,17 +178,17 @@ def render_legal_pdf(
     pdf.set_draw_color(212, 169, 106)
     pdf.set_font(pdf.font_family_name, "B", 15)
     pdf.set_text_color(28, 25, 23)
-    pdf.multi_cell(0, 7.5, _strip_unsupported_chars(doc_title), align="L")
+    pdf.multi_cell(0, 7.5, pdf.safe(doc_title), align="L")
     pdf.ln(1.5)
 
     meta_text = (
         f"तैयार तिथि: {date_str}  •  भारतीय विधि संदर्भ"
-        if lang == "hi"
+        if lang == "hi" and pdf.has_unicode_font
         else f"Prepared: {date_str}  •  Indian Legal Framework"
     )
     pdf.set_font(pdf.font_family_name, "", 9)
     pdf.set_text_color(102, 97, 91)
-    pdf.cell(0, 5, meta_text, align="L")
+    pdf.cell(0, 5, pdf.safe(meta_text), align="L")
     pdf.ln(7)
 
     pdf.set_draw_color(212, 169, 106)
@@ -198,7 +238,7 @@ def render_legal_pdf(
             pdf.ln(2.5)
             pdf.set_font(pdf.font_family_name, "B", 11.5)
             pdf.set_text_color(60, 42, 30)
-            pdf.multi_cell(0, 6.2, heading_text)
+            pdf.multi_cell(0, 6.2, pdf.safe(heading_text))
             pdf.ln(1)
             continue
 
@@ -209,7 +249,7 @@ def render_legal_pdf(
             pdf.set_font(pdf.font_family_name, "", 10.2)
             pdf.set_text_color(28, 25, 23)
             pdf.set_x(24)
-            pdf.multi_cell(pdf.w - 44, 5.6, f"•  {bullet_body}")
+            pdf.multi_cell(pdf.w - 44, 5.6, pdf.safe(f"•  {bullet_body}"))
             pdf.ln(1)
             continue
 
@@ -219,7 +259,7 @@ def render_legal_pdf(
             pdf.set_font(pdf.font_family_name, "", 9.8)
             pdf.set_text_color(85, 78, 72)
             pdf.set_x(26)
-            pdf.multi_cell(pdf.w - 46, 5.5, quote_body)
+            pdf.multi_cell(pdf.w - 46, 5.5, pdf.safe(quote_body))
             pdf.ln(1.5)
             continue
 
@@ -228,7 +268,7 @@ def render_legal_pdf(
         pdf.set_font(pdf.font_family_name, "", 10.3)
         pdf.set_text_color(28, 25, 23)
         pdf.set_x(20)
-        pdf.multi_cell(0, 5.8, para_text)
+        pdf.multi_cell(0, 5.8, pdf.safe(para_text))
         pdf.ln(1.2)
 
     pdf_bytes = bytes(pdf.output())
