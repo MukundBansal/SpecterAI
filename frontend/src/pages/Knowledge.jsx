@@ -1,8 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { knowledgeApi } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
 import { useSpeechToText } from "../hooks/useSpeechToText";
 import SpeechMicButton from "../components/SpeechMicButton";
+import {
+  LightwellCaseOrbit,
+  sourceToOrbitCase,
+} from "@/components/ui/lightwell-case-orbit";
 
 const SAMPLE_QUERIES = [
   "Section 420 IPC Cheating and inducement",
@@ -28,6 +32,7 @@ export default function Knowledge() {
   const [newJurisdiction, setNewJurisdiction] = useState("India");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState(null);
+  const resultsRef = useRef(null);
 
   const {
     isListening,
@@ -103,9 +108,16 @@ export default function Knowledge() {
     }
   };
 
-  const filtered = sources.filter((s) =>
-    s.title.toLowerCase().includes(search.toLowerCase()) ||
-    s.jurisdiction.toLowerCase().includes(search.toLowerCase())
+  const filtered = sources.filter(
+    (s) =>
+      s.title.toLowerCase().includes(search.toLowerCase()) ||
+      s.jurisdiction.toLowerCase().includes(search.toLowerCase()) ||
+      (s.source_text || "").toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const orbitCases = useMemo(
+    () => filtered.map((s, idx) => sourceToOrbitCase(s, idx)),
+    [filtered],
   );
 
   return (
@@ -253,7 +265,7 @@ export default function Knowledge() {
 
       {/* Query results */}
       {queryResults && (
-        <div className="card" style={{ marginBottom: 28, padding: 20 }}>
+        <div ref={resultsRef} className="card" style={{ marginBottom: 28, padding: 20 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <h3 style={{ fontFamily: "var(--font-body)", fontSize: 14, fontWeight: 600, margin: 0 }}>
               {dict.knowledge.resultsFor} "{queryResults.query}"
@@ -331,27 +343,26 @@ export default function Knowledge() {
 
       {loading ? (
         <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0" }}>{dict.knowledge.loadingSources}</div>
-      ) : filtered.length === 0 ? (
-        <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0", textAlign: "center" }}>
-          {sources.length === 0
-            ? dict.knowledge.emptySources
-            : dict.knowledge.noMatchSources}
-        </div>
       ) : (
-        <div className="grid-4" style={{ marginBottom: 32 }}>
-          {filtered.map((s) => (
-            <div key={s.id} className="card knowledge-source-card">
-              <div className="knowledge-source-dot" style={{ background: "#3c2a1e" }} />
-              <h3 className="knowledge-source-name">{s.title}</h3>
-              <p className="knowledge-source-desc" style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                {s.source_text.slice(0, 120)}…
-              </p>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-                <span className="knowledge-source-count">{s.jurisdiction}</span>
-                <button className="btn btn-sm" style={{ color: "#c0392b", fontSize: 11 }} onClick={() => deleteSource(s.id)}>{dict.vault.deleteBtn}</button>
-              </div>
-            </div>
-          ))}
+        <div style={{ marginBottom: 32 }}>
+          <LightwellCaseOrbit
+            height={580}
+            defaultTheme="light"
+            studio="SpecterAI Knowledge"
+            subtitle={`${filtered.length} ${filtered.length === 1 ? "file" : "files"} indexed · Click any card to inspect`}
+            cases={orbitCases}
+            onAddSource={() => setShowAdd(true)}
+            onSearchCase={(c) => {
+              setQueryText(c.line);
+              runQuery(c.line);
+              setTimeout(() => {
+                resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 120);
+            }}
+            onDeleteCase={(c) => {
+              if (c.id) deleteSource(c.id);
+            }}
+          />
         </div>
       )}
     </div>
