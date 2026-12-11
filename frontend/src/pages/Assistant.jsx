@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "react-router-dom";
 import { chatApi, vaultApi, knowledgeApi } from "../api/client";
+import { triggerClientPdfDownload } from "../lib/pdfFallback";
 import { useLanguage } from "../context/LanguageContext";
 import { useSpeechToText } from "../hooks/useSpeechToText";
 import SpeechMicButton from "../components/SpeechMicButton";
@@ -323,7 +324,19 @@ export default function Assistant() {
         });
       }
     } catch (err) {
-      setError(err.message || "Failed to export PDF");
+      const msgText = err instanceof Error ? err.message : "";
+      if (msgText === "Session expired") {
+        setError(msgText);
+        return;
+      }
+      try {
+        triggerClientPdfDownload(
+          msg.pdf_title || activeThread?.title || "SpecterAI Legal Document",
+          msg.content || "",
+        );
+      } catch {
+        setError(msgText || "Failed to export PDF");
+      }
     } finally {
       setDownloadingPdfId(null);
     }
