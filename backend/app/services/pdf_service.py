@@ -74,8 +74,8 @@ def infer_document_title(content: str, fallback: str = "SpecterAI Legal Document
         line = raw_line.strip()
         if not line:
             continue
-        line = re.sub(r"^[#*\-\s]+", "", line)
-        line = _strip_inline_markdown(line).strip(":.- ")
+        line = re.sub(r"^[#>\-\s]+", "", line)
+        line = _strip_inline_markdown(line).strip("*#:.- ")
         if len(line) >= 4:
             return line[:110]
     return fallback
