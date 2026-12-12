@@ -1,23 +1,43 @@
-# SpecterAI
+# SpecterAI — Indian Legal Intelligence Platform
 
-AI-powered legal intelligence platform for Indian startups and MSMEs — RAG-based
-compliance research and contract analysis grounded in Indian regulatory frameworks.
+[![Live App](https://img.shields.io/badge/Live%20App-specter--ai.vercel.app-3c2a1e?style=for-the-badge)](https://specter--ai.vercel.app)
+[![Backend API](https://img.shields.io/badge/API-specterai--api.onrender.com-1f6feb?style=for-the-badge)](https://specterai-api.onrender.com/health)
+[![CI](https://github.com/MukundBansal/SpecterAI/actions/workflows/ci.yml/badge.svg)](https://github.com/MukundBansal/SpecterAI/actions/workflows/ci.yml)
 
-## Stack
+**SpecterAI** is an AI-powered legal intelligence and compliance workspace tailored for Indian startups, MSMEs, and legal counsel — combining RAG-grounded Indian statutory research, contract playbook audits, matter vaults, compliance tracking, bilingual (English + Hindi) dictation, and formatted legal PDF generation.
 
-- Frontend: React (Vite)
-- Backend: FastAPI
-- Database: PostgreSQL
-- Vector store: Qdrant
-- LLM: Groq
+**Live Website:** [https://specter--ai.vercel.app](https://specter--ai.vercel.app)  
+**API Health Check:** [https://specterai-api.onrender.com/health](https://specterai-api.onrender.com/health)
 
-## Local setup
+---
 
-### 1. Infra (Postgres + Qdrant)
+## Key Features
 
-```bash
-docker compose up -d
-```
+- **Legal AI Assistant (`Assistant`)**: Grounded Q&A over Indian statutes and Vault documents with legacy-to-new code mapping (`IPC ↔ BNS`, `CrPC ↔ BNSS`, `IEA ↔ BSA`), strict legal-only guardrails, bilingual English & Hindi (Devanagari) output, fast speech-to-text dictation (`Groq Whisper`), and one-click legal PDF downloads.
+- **Knowledge Base (`LightwellCaseOrbit`)**: Searchable Indian Law Statutory & Precedent Corpus paired with an interactive 3D orbital source viewer displaying workspace legal files and topic-matched editorial artwork.
+- **Matter Vaults & Contract Playbooks (`Vaults`)**: Project-scoped document upload/extraction, rule-based contract risk playbooks (`acceptable`, `needs_review`, `not_acceptable`), and structured extraction review tables.
+- **Command Center (`Dashboard`)**: Real-time matter pipeline topology (`InkOrbitFeatures`), synced workspace stack telemetry (`Vault`, `MongoDB`, `Groq AI`, `Firebase`), and interactive 7-day activity graphs.
+- **Workflows & Compliance Calendar**: Multi-step automated legal workflow runner and a tear-off desk calendar for GST, ROC, and DPDPA statutory deadlines.
+- **Interactive Global Contact (`Contact`)**: Interactive 3D wireframe globe built with `d3` and `topojson-client`.
+
+---
+
+## Tech Stack
+
+- **Frontend:** React 19, Vite, TypeScript, Tailwind CSS v4, shadcn/ui, Firebase Auth (Google Sign-In & Email/Password)
+- **Backend:** FastAPI, Python 3.12, PyMongo (MongoDB Atlas / local MongoDB), Qdrant (optional vector search), `fpdf2` + bundled `Kohinoor.ttc` Unicode PDF generation
+- **AI & Speech:** Groq Chat Completions + Groq `whisper-large-v3-turbo` transcription
+- **Deployment:** Vercel (Frontend) & Render Blueprint (`render.yaml`, Backend)
+
+---
+
+## Local Setup
+
+### 1. Prerequisites
+- Python 3.12+
+- Node.js 20+
+- MongoDB (local Docker container or MongoDB Atlas connection URI)
+- Optional: Qdrant (`docker compose up -d qdrant`) for vector similarity search
 
 ### 2. Backend
 
@@ -26,54 +46,67 @@ cd backend
 python -m venv venv
 source venv/bin/activate      # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env          # then fill in GROQ_API_KEY and JWT_SECRET
-alembic revision --autogenerate -m "init schema"
-alembic upgrade head
-uvicorn app.main:app --reload
+cp .env.example .env          # Configure MONGODB_URL, GROQ_API_KEY, JWT_SECRET, FIREBASE_PROJECT_ID
+
+# Optional: seed Indian legal corpus & sample workspace sources
+PYTHONPATH=. python scripts/seed_mongodb_corpus.py
+
+uvicorn app.main:app --reload --port 8000
 ```
 
-Backend runs at `http://localhost:8000`. Check `http://localhost:8000/health`.
+Verify health at `http://localhost:8000/health`.
 
 ### 3. Frontend
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env
+cp .env.example .env          # Configure VITE_API_URL and VITE_FIREBASE_* keys
 npm run dev
 ```
 
 Frontend runs at `http://localhost:5173`.
 
-## Project structure
+---
 
+## Running Tests & Verification
+
+**Backend unit & API integration tests (16 tests):**
+```bash
+PYTHONPATH=backend backend/venv/bin/python -m unittest discover -s backend/tests -v
 ```
-backend/
-  app/
-    core/       # config, db session
-    models/     # SQLAlchemy models (full schema)
-    routers/    # API routes, added module by module
-    services/   # business logic (LLM calls, RAG, parsing)
-  alembic/      # migrations
+Covers:
+- `backend/tests/test_pdf_export.py` — Unicode English/Hindi PDF rendering, Helvetica fallback safety, title/filename sanitization, auth & ownership enforcement on `/api/chat/export-pdf` and `/api/chat/messages/{id}/pdf`
+- `backend/tests/test_legal_llm_guardrails.py` — Legal-only query guardrails, Indian legal "code" disambiguation, response sanitization, bilingual RAG + PDF drafting modes, Groq rate-limit failover, and playbook rule JSON parsing
 
-frontend/
-  src/
-    pages/      # one file per route
-    components/ # shared UI (Sidebar, InputBar, etc.)
-    api/        # backend client
+**Frontend typecheck & production build:**
+```bash
+frontend/node_modules/.bin/tsc -p frontend/tsconfig.json --noEmit
+npm --prefix frontend run build
 ```
 
-## Build order
+---
 
-1. Project scaffold (this commit)
-2. Vault — document storage, upload, auto-tagging
-3. Knowledge — RAG over Indian statute corpus
-4. Contract Intelligence — Playbooks + Review Tables
-5. Agents — task chains built on Workflows block engine
-6. Workflows — block-based execution engine
-7. Shared Spaces
-8. Command Center — analytics
-9. Ecosystem — Drive import, Word/PDF export
+## Repository Structure
 
-No hardcoded or mocked AI responses at any stage — every feature is backed by
-real LLM calls, real parsing, and real stored data.
+```text
+├── .github/workflows/ci.yml   # Automated backend tests + frontend TypeScript/Vite CI
+├── backend/
+│   ├── app/
+│   │   ├── assets/fonts/      # Bundled Kohinoor.ttc for English + Hindi PDF export
+│   │   ├── core/              # Config, MongoDB connection, JWT & Firebase auth
+│   │   ├── models/            # MongoDB collection helpers & schemas
+│   │   ├── routers/           # Auth, Vault, Knowledge, Chat, Workflows, Contracts, Dashboard
+│   │   └── services/          # LLM/Whisper service, RAG corpus search, PDF rendering
+│   ├── scripts/               # Corpus seeding scripts
+│   └── tests/                 # Unit & API integration test suites
+├── frontend/
+│   └── src/
+│       ├── api/               # Typed API client
+│       ├── components/ui/     # shadcn UI components (InkOrbitFeatures, LightwellCaseOrbit, Globe, Calendar)
+│       ├── hooks/             # Speech-to-text & client utilities
+│       ├── i18n/              # English & Hindi translations
+│       ├── lib/               # Firebase client & resilient client-side PDF fallback
+│       └── pages/             # Route views (Assistant, Knowledge, Vault, Dashboard, Workflows, Calendar, Contact)
+└── render.yaml                # Render web service Blueprint configuration
+```
