@@ -9,6 +9,7 @@ import {
   FileCheck2,
   Landmark,
   Lock,
+  Mail,
   Scale,
   Shield,
 } from "lucide-react";
@@ -319,6 +320,59 @@ export default function About() {
                   {item.description}
                 </p>
               </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Team */}
+        <section className="mx-auto max-w-6xl px-5 sm:px-8 mt-20">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <p className="text-xs uppercase tracking-[0.14em] text-[#3c2a1e] font-semibold mb-2">
+              {dict.about.teamLabel}
+            </p>
+            <h2
+              style={{ fontFamily: "var(--font-heading)" }}
+              className="text-3xl sm:text-4xl font-normal uppercase tracking-[0.04em] text-[#1c1917]"
+            >
+              {dict.about.teamTitle}
+            </h2>
+            <p className="text-sm text-[#66615b] mt-3">
+              {dict.about.teamSub}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {dict.about.team.map((member, idx) => (
+              <motion.div
+                key={member.email}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{
+                  duration: 0.6,
+                  delay: idx * 0.08,
+                  ease: smoothEase,
+                }}
+                className="rounded-2xl border border-[#3c2a1e]/12 bg-[#faf7f2] p-6 flex flex-col gap-4"
+              >
+                <div className="w-12 h-12 rounded-xl bg-[#ebe3d5] border border-[#3c2a1e]/15 flex items-center justify-center text-[#3c2a1e] text-lg font-medium"
+                  style={{ fontFamily: "var(--font-heading)" }}
+                >
+                  {member.initials}
+                </div>
+                <div>
+                  <p className="text-lg font-semibold text-[#1c1917]">
+                    {member.name}
+                  </p>
+                  <a
+                    href={`mailto:${member.email}`}
+                    className="inline-flex items-center gap-1.5 text-xs text-[#66615b] hover:text-[#3c2a1e] transition-colors mt-1.5 break-all"
+                  >
+                    <Mail className="w-3.5 h-3.5 shrink-0 text-[#3c2a1e]" />
+                    <span>{member.email}</span>
+                  </a>
+                </div>
+              </motion.div>
             ))}
           </div>
         </section>

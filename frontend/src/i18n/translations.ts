@@ -385,6 +385,27 @@ export const translations = {
             "Surface flagged clauses, structured Review Tables, and executive workflow reports ready for founders and legal counsel.",
         },
       ],
+      teamLabel: "Our Team",
+      teamTitle: "The Builders Behind SpecterAI",
+      teamSub:
+        "Designed and engineered to make Indian legal research and contract compliance faster, clearer, and accessible.",
+      team: [
+        {
+          name: "Kavya Gujral",
+          initials: "KG",
+          email: "kavya8543.beaift24@chitkara.edu.in",
+        },
+        {
+          name: "Mukund Bansal",
+          initials: "MB",
+          email: "mukund8605.beaift24@chitkara.edu.in",
+        },
+        {
+          name: "Madhav Mehta",
+          initials: "MM",
+          email: "madhav8549.beaift24@chitkara.edu.in",
+        },
+      ],
       ctaBadge: "Get Started",
       ctaTitle: "Ready to Transform How Your Team Researches Law?",
       ctaDesc:
@@ -1213,6 +1234,27 @@ export const translations = {
           title: "समीक्षा और कार्रवाई करें",
           description:
             "संस्थापकों और विधिक सलाहकारों के लिए तैयार जोखिम बिंदु, रिव्यू टेबल्स और कार्यकारी रिपोर्ट प्राप्त करें।",
+        },
+      ],
+      teamLabel: "हमारी टीम",
+      teamTitle: "SpecterAI के निर्माता",
+      teamSub:
+        "भारतीय विधिक अनुसंधान और अनुबंध अनुपालन को अधिक तेज़, स्पष्ट और सुलभ बनाने के लिए निर्मित।",
+      team: [
+        {
+          name: "काव्या गुजराल",
+          initials: "KG",
+          email: "kavya8543.beaift24@chitkara.edu.in",
+        },
+        {
+          name: "मुकुंद बंसल",
+          initials: "MB",
+          email: "mukund8605.beaift24@chitkara.edu.in",
+        },
+        {
+          name: "माधव मेहता",
+          initials: "MM",
+          email: "madhav8549.beaift24@chitkara.edu.in",
         },
       ],
       ctaBadge: "शुरू करें",
