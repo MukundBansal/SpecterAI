@@ -204,6 +204,42 @@ export const knowledgeApi = {
   getCorpusStats: () => apiGet("/api/knowledge/corpus/stats"),
 };
 
+async function fetchPdfBlob(path, options = {}, fallbackFilename = "specterai_legal_document.pdf") {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers: { ...authHeaders(), ...(options.headers || {}) },
+  });
+  if (res.status === 401) {
+    clearToken();
+    window.location.href = "/";
+    throw new Error("Session expired");
+  }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.detail || `PDF request failed: ${res.status}`);
+  }
+  const disposition = res.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] || fallbackFilename;
+  const rawBlob = await res.blob();
+  const blob =
+    rawBlob.type === "application/pdf"
+      ? rawBlob
+      : new Blob([rawBlob], { type: "application/pdf" });
+  return { blob, filename };
+}
+
+export function triggerBlobDownload(blob, filename = "specterai_legal_document.pdf") {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 // ---------- Chat API ----------
 
 export const chatApi = {
@@ -231,59 +267,37 @@ export const chatApi = {
       },
       signal
     ),
+  fetchMessagePdf: (messageId, fallbackFilename = "specterai_legal_document.pdf") =>
+    fetchPdfBlob(`/api/chat/messages/${messageId}/pdf`, {}, fallbackFilename),
   downloadMessagePdf: async (messageId, fallbackFilename = "specterai_legal_document.pdf") => {
-    const res = await fetch(`${BASE_URL}/api/chat/messages/${messageId}/pdf`, {
-      headers: authHeaders(),
-    });
-    if (res.status === 401) {
-      clearToken();
-      window.location.href = "/";
-      throw new Error("Session expired");
-    }
-    if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody.detail || `PDF download failed: ${res.status}`);
-    }
-    const disposition = res.headers.get("Content-Disposition") || "";
-    const match = disposition.match(/filename="?([^"]+)"?/i);
-    const filename = match?.[1] || fallbackFilename;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const { blob, filename } = await fetchPdfBlob(
+      `/api/chat/messages/${messageId}/pdf`,
+      {},
+      fallbackFilename
+    );
+    triggerBlobDownload(blob, filename);
   },
+  fetchExportPdf: ({ title = null, content, language = "en" }) =>
+    fetchPdfBlob(
+      "/api/chat/export-pdf",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, content, language }),
+      },
+      "specterai_legal_document.pdf"
+    ),
   exportPdf: async ({ title = null, content, language = "en" }) => {
-    const res = await fetch(`${BASE_URL}/api/chat/export-pdf`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ title, content, language }),
-    });
-    if (res.status === 401) {
-      clearToken();
-      window.location.href = "/";
-      throw new Error("Session expired");
-    }
-    if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody.detail || `PDF export failed: ${res.status}`);
-    }
-    const disposition = res.headers.get("Content-Disposition") || "";
-    const match = disposition.match(/filename="?([^"]+)"?/i);
-    const filename = match?.[1] || "specterai_legal_document.pdf";
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const { blob, filename } = await fetchPdfBlob(
+      "/api/chat/export-pdf",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, content, language }),
+      },
+      "specterai_legal_document.pdf"
+    );
+    triggerBlobDownload(blob, filename);
   },
   transcribe: async (audioBlob, language = "en") => {
     const formData = new FormData();

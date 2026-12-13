@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "react-router-dom";
-import { chatApi, vaultApi, knowledgeApi } from "../api/client";
-import { triggerClientPdfDownload } from "../lib/pdfFallback";
+import { chatApi, triggerBlobDownload, vaultApi, knowledgeApi } from "../api/client";
+import { buildClientPdfBlob } from "../lib/pdfFallback";
 import { useLanguage } from "../context/LanguageContext";
 import { useSpeechToText } from "../hooks/useSpeechToText";
 import SpeechMicButton from "../components/SpeechMicButton";
@@ -73,6 +73,9 @@ export default function Assistant() {
   const [improving, setImproving] = useState(false);
   const [pdfMode, setPdfMode] = useState(false);
   const [downloadingPdfId, setDownloadingPdfId] = useState(null);
+  const [openingPdfId, setOpeningPdfId] = useState(null);
+  const [pdfPreview, setPdfPreview] = useState(null);
+  const pdfPreviewUrlRef = useRef(null);
   const [copiedId, setCopiedId] = useState(null);
   const [bookmarks, setBookmarks] = useState(() => {
     try {
@@ -116,16 +119,37 @@ export default function Assistant() {
     setSending(false);
   };
 
-  // Global escape key listener to stop generation
+  const closePdfPreview = useCallback(() => {
+    if (pdfPreviewUrlRef.current) {
+      URL.revokeObjectURL(pdfPreviewUrlRef.current);
+      pdfPreviewUrlRef.current = null;
+    }
+    setPdfPreview(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pdfPreviewUrlRef.current) {
+        URL.revokeObjectURL(pdfPreviewUrlRef.current);
+        pdfPreviewUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Global escape key listener to stop generation or close PDF preview
   useEffect(() => {
     const onGlobalKey = (e) => {
-      if (e.key === "Escape" && sending) {
-        handleStop();
+      if (e.key === "Escape") {
+        if (sending) {
+          handleStop();
+        } else if (pdfPreview) {
+          closePdfPreview();
+        }
       }
     };
     window.addEventListener("keydown", onGlobalKey);
     return () => window.removeEventListener("keydown", onGlobalKey);
-  }, [sending]);
+  }, [sending, pdfPreview, closePdfPreview]);
 
   // Load threads on mount
   useEffect(() => {
@@ -309,34 +333,64 @@ export default function Assistant() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const resolveMessagePdfBlob = async (msg) => {
+    const title = msg.pdf_title || activeThread?.title || "SpecterAI Legal Document";
+    try {
+      if (msg.id && !String(msg.id).startsWith("stopped-") && !String(msg.id).startsWith("user-")) {
+        return await chatApi.fetchMessagePdf(msg.id);
+      }
+      return await chatApi.fetchExportPdf({
+        title: msg.pdf_title || activeThread?.title || null,
+        content: msg.content,
+        language: lang,
+      });
+    } catch (err) {
+      const msgText = err instanceof Error ? err.message : "";
+      if (msgText === "Session expired") {
+        throw err;
+      }
+      return buildClientPdfBlob(title, msg.content || "");
+    }
+  };
+
+  const handleOpenPdf = async (msg) => {
+    if (!msg || openingPdfId === msg.id) return;
+    const title = msg.pdf_title || activeThread?.title || "SpecterAI Legal Document";
+    if (pdfPreviewUrlRef.current) {
+      URL.revokeObjectURL(pdfPreviewUrlRef.current);
+      pdfPreviewUrlRef.current = null;
+    }
+    setOpeningPdfId(msg.id);
+    setError(null);
+    setPdfPreview({ title, url: null, blob: null, filename: null, loading: true, error: null });
+    try {
+      const { blob, filename } = await resolveMessagePdfBlob(msg);
+      const url = URL.createObjectURL(blob);
+      pdfPreviewUrlRef.current = url;
+      setPdfPreview({ title, url, blob, filename, loading: false, error: null });
+    } catch (err) {
+      const msgText = err instanceof Error ? err.message : "Failed to open PDF";
+      setPdfPreview((prev) =>
+        prev ? { ...prev, loading: false, error: msgText } : null,
+      );
+      if (msgText === "Session expired") {
+        setError(msgText);
+      }
+    } finally {
+      setOpeningPdfId(null);
+    }
+  };
+
   const handleDownloadPdf = async (msg) => {
     if (!msg || downloadingPdfId === msg.id) return;
     setDownloadingPdfId(msg.id);
     setError(null);
     try {
-      if (msg.id && !String(msg.id).startsWith("stopped-") && !String(msg.id).startsWith("user-")) {
-        await chatApi.downloadMessagePdf(msg.id);
-      } else {
-        await chatApi.exportPdf({
-          title: msg.pdf_title || activeThread?.title || null,
-          content: msg.content,
-          language: lang,
-        });
-      }
+      const { blob, filename } = await resolveMessagePdfBlob(msg);
+      triggerBlobDownload(blob, filename);
     } catch (err) {
       const msgText = err instanceof Error ? err.message : "";
-      if (msgText === "Session expired") {
-        setError(msgText);
-        return;
-      }
-      try {
-        triggerClientPdfDownload(
-          msg.pdf_title || activeThread?.title || "SpecterAI Legal Document",
-          msg.content || "",
-        );
-      } catch {
-        setError(msgText || "Failed to export PDF");
-      }
+      setError(msgText || "Failed to export PDF");
     } finally {
       setDownloadingPdfId(null);
     }
@@ -1060,15 +1114,26 @@ const LegalResponseView = ({ content }) => {
                       {msg.pdf_title || activeThread?.title || "SpecterAI Legal Document"}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    onClick={() => handleDownloadPdf(msg)}
-                    disabled={downloadingPdfId === msg.id}
-                    style={{ flexShrink: 0, whiteSpace: "nowrap" }}
-                  >
-                    {downloadingPdfId === msg.id ? dict.assistant.downloadingPdf : dict.assistant.downloadPdf}
-                  </button>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => handleOpenPdf(msg)}
+                      disabled={openingPdfId === msg.id}
+                      style={{ whiteSpace: "nowrap" }}
+                    >
+                      {openingPdfId === msg.id ? dict.assistant.openingPdf : dict.assistant.openPdf}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => handleDownloadPdf(msg)}
+                      disabled={downloadingPdfId === msg.id}
+                      style={{ whiteSpace: "nowrap" }}
+                    >
+                      {downloadingPdfId === msg.id ? dict.assistant.downloadingPdf : dict.assistant.downloadPdf}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1088,6 +1153,13 @@ const LegalResponseView = ({ content }) => {
                     onClick={() => toggleBookmark(msg)}
                   >
                     {isBookmarked(msg.id) ? dict.assistant.saved : dict.assistant.save}
+                  </button>
+                  <button
+                    className="message-action-btn"
+                    onClick={() => handleOpenPdf(msg)}
+                    disabled={openingPdfId === msg.id}
+                  >
+                    {openingPdfId === msg.id ? dict.assistant.openingPdf : `👁 ${dict.assistant.openPdf}`}
                   </button>
                   <button
                     className="message-action-btn"
@@ -1515,6 +1587,69 @@ const LegalResponseView = ({ content }) => {
                   <span className="property-dot" style={{ background: "#d4a96a" }} /> openai/gpt-oss-120b
                 </span>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pdfPreview && (
+        <div className="pdf-preview-overlay" onClick={closePdfPreview}>
+          <div className="pdf-preview-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pdf-preview-header">
+              <div className="pdf-preview-title-wrap">
+                <span className="pdf-preview-badge">PDF</span>
+                <span className="pdf-preview-title">{pdfPreview.title}</span>
+              </div>
+              <div className="pdf-preview-actions">
+                {pdfPreview.url && (
+                  <a
+                    href={pdfPreview.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-sm"
+                  >
+                    {dict.assistant.openInNewTab}
+                  </a>
+                )}
+                {pdfPreview.blob && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => triggerBlobDownload(pdfPreview.blob, pdfPreview.filename)}
+                  >
+                    {dict.assistant.downloadPdf}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="pdf-preview-close"
+                  onClick={closePdfPreview}
+                  title={dict.assistant.closePreview}
+                  aria-label={dict.assistant.closePreview}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            <div className="pdf-preview-body">
+              {pdfPreview.loading && (
+                <div className="pdf-preview-status">
+                  <span className="reasoning-spinner" />
+                  <span>{dict.assistant.openingPdf}</span>
+                </div>
+              )}
+              {pdfPreview.error && (
+                <div className="pdf-preview-status pdf-preview-error">
+                  {pdfPreview.error}
+                </div>
+              )}
+              {pdfPreview.url && !pdfPreview.loading && (
+                <iframe
+                  className="pdf-preview-frame"
+                  src={pdfPreview.url}
+                  title={pdfPreview.title}
+                />
+              )}
             </div>
           </div>
         </div>

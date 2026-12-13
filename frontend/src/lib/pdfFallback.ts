@@ -170,11 +170,11 @@ export function buildSimplePdfBytes(title: string, content: string): Uint8Array 
   return merged;
 }
 
-export function triggerClientPdfDownload(
+export function buildClientPdfBlob(
   title: string,
   content: string,
   fallbackFilename = "specterai_legal_document.pdf",
-) {
+): { blob: Blob; filename: string } {
   const bytes = buildSimplePdfBytes(title, content);
   const safeSlug = (title || "")
     .replace(/[^a-zA-Z0-9 _-]+/g, "_")
@@ -182,8 +182,16 @@ export function triggerClientPdfDownload(
     .replace(/^_|_$/g, "")
     .slice(0, 64);
   const filename = safeSlug ? `${safeSlug}.pdf` : fallbackFilename;
-
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+  return { blob, filename };
+}
+
+export function triggerClientPdfDownload(
+  title: string,
+  content: string,
+  fallbackFilename = "specterai_legal_document.pdf",
+) {
+  const { blob, filename } = buildClientPdfBlob(title, content, fallbackFilename);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
