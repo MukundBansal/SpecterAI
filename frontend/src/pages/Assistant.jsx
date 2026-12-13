@@ -333,6 +333,23 @@ export default function Assistant() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const generatePdfFromText = async (title, content) => {
+    const cleanTitle = (title || "").trim() || "SpecterAI Legal Document";
+    try {
+      return await chatApi.fetchExportPdf({
+        title: cleanTitle,
+        content,
+        language: lang,
+      });
+    } catch (err) {
+      const msgText = err instanceof Error ? err.message : "";
+      if (msgText === "Session expired") {
+        throw err;
+      }
+      return buildClientPdfBlob(cleanTitle, content || "");
+    }
+  };
+
   const resolveMessagePdfBlob = async (msg) => {
     const title = msg.pdf_title || activeThread?.title || "SpecterAI Legal Document";
     try {
@@ -353,21 +370,56 @@ export default function Assistant() {
     }
   };
 
-  const handleOpenPdf = async (msg) => {
+  const handleOpenPdf = async (msg, startEditing = false) => {
     if (!msg || openingPdfId === msg.id) return;
     const title = msg.pdf_title || activeThread?.title || "SpecterAI Legal Document";
+    const content = msg.content || "";
     if (pdfPreviewUrlRef.current) {
       URL.revokeObjectURL(pdfPreviewUrlRef.current);
       pdfPreviewUrlRef.current = null;
     }
-    setOpeningPdfId(msg.id);
     setError(null);
-    setPdfPreview({ title, url: null, blob: null, filename: null, loading: true, error: null });
+
+    if (startEditing) {
+      setPdfPreview({
+        title,
+        content,
+        originalTitle: title,
+        originalContent: content,
+        draftTitle: title,
+        draftContent: content,
+        editing: true,
+        url: null,
+        blob: null,
+        filename: null,
+        loading: false,
+        error: null,
+      });
+      return;
+    }
+
+    setOpeningPdfId(msg.id);
+    setPdfPreview({
+      title,
+      content,
+      originalTitle: title,
+      originalContent: content,
+      draftTitle: title,
+      draftContent: content,
+      editing: false,
+      url: null,
+      blob: null,
+      filename: null,
+      loading: true,
+      error: null,
+    });
     try {
       const { blob, filename } = await resolveMessagePdfBlob(msg);
       const url = URL.createObjectURL(blob);
       pdfPreviewUrlRef.current = url;
-      setPdfPreview({ title, url, blob, filename, loading: false, error: null });
+      setPdfPreview((prev) =>
+        prev ? { ...prev, url, blob, filename, loading: false, error: null } : null,
+      );
     } catch (err) {
       const msgText = err instanceof Error ? err.message : "Failed to open PDF";
       setPdfPreview((prev) =>
@@ -378,6 +430,70 @@ export default function Assistant() {
       }
     } finally {
       setOpeningPdfId(null);
+    }
+  };
+
+  const commitPdfEdits = async ({ download = false } = {}) => {
+    if (!pdfPreview || pdfPreview.loading) return;
+    const nextTitle = (pdfPreview.draftTitle || "").trim() || "SpecterAI Legal Document";
+    const nextContent = pdfPreview.draftContent || "";
+    if (!nextContent.trim()) {
+      setPdfPreview((prev) =>
+        prev ? { ...prev, error: dict.assistant.emptyPdfError } : null,
+      );
+      return;
+    }
+
+    const isUnchanged =
+      nextTitle === pdfPreview.title &&
+      nextContent === pdfPreview.content &&
+      pdfPreview.url &&
+      pdfPreview.blob;
+
+    if (isUnchanged) {
+      if (download) {
+        triggerBlobDownload(pdfPreview.blob, pdfPreview.filename);
+      } else {
+        setPdfPreview((prev) => (prev ? { ...prev, editing: false, error: null } : null));
+      }
+      return;
+    }
+
+    setPdfPreview((prev) => (prev ? { ...prev, loading: true, error: null } : null));
+    try {
+      const { blob, filename } = await generatePdfFromText(nextTitle, nextContent);
+      if (pdfPreviewUrlRef.current) {
+        URL.revokeObjectURL(pdfPreviewUrlRef.current);
+      }
+      const url = URL.createObjectURL(blob);
+      pdfPreviewUrlRef.current = url;
+      setPdfPreview((prev) =>
+        prev
+          ? {
+              ...prev,
+              title: nextTitle,
+              content: nextContent,
+              draftTitle: nextTitle,
+              url,
+              blob,
+              filename,
+              loading: false,
+              editing: download ? prev.editing : false,
+              error: null,
+            }
+          : null,
+      );
+      if (download) {
+        triggerBlobDownload(blob, filename);
+      }
+    } catch (err) {
+      const msgText = err instanceof Error ? err.message : "Failed to update PDF";
+      setPdfPreview((prev) =>
+        prev ? { ...prev, loading: false, error: msgText } : null,
+      );
+      if (msgText === "Session expired") {
+        setError(msgText);
+      }
     }
   };
 
@@ -459,245 +575,245 @@ export default function Assistant() {
     }, 250);
   };
 
-// Helper to cleanly parse inline formatting (**bold**, *italic*, `code`, [Source N])
-// Strips all unrendered asterisks and trailing symbols so raw '*' never shows in output.
-const renderInlineLegalText = (text) => {
-  if (!text) return null;
-  // Normalize malformed combined tokens like +* or *+
-  let t = text.replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**");
-  // Clean dangling asterisks attached to colons like "Legacy:*" -> "Legacy:"
-  t = t.replace(/:\*(?!\*)/g, ":");
+  // Helper to cleanly parse inline formatting (**bold**, *italic*, `code`, [Source N])
+  // Strips all unrendered asterisks and trailing symbols so raw '*' never shows in output.
+  const renderInlineLegalText = (text) => {
+    if (!text) return null;
+    // Normalize malformed combined tokens like +* or *+
+    let t = text.replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**");
+    // Clean dangling asterisks attached to colons like "Legacy:*" -> "Legacy:"
+    t = t.replace(/:\*(?!\*)/g, ":");
 
-  const tokens = [];
-  const regex = /(\*\*.*?\*\*|\*.*?\*|`.*?`|\[Source\s+\d+\])/g;
-  let lastIndex = 0;
-  let match;
-  let key = 0;
+    const tokens = [];
+    const regex = /(\*\*.*?\*\*|\*.*?\*|`.*?`|\[Source\s+\d+\])/g;
+    let lastIndex = 0;
+    let match;
+    let key = 0;
 
-  while ((match = regex.exec(t)) !== null) {
-    if (match.index > lastIndex) {
-      const plain = t.slice(lastIndex, match.index).replace(/\*/g, "");
+    while ((match = regex.exec(t)) !== null) {
+      if (match.index > lastIndex) {
+        const plain = t.slice(lastIndex, match.index).replace(/\*/g, "");
+        if (plain) tokens.push(plain);
+      }
+      const token = match[0];
+      if (token.startsWith("**") && token.endsWith("**") && token.length >= 4) {
+        const inner = token.slice(2, -2).replace(/^\*+|\*+$/g, "");
+        if (inner) {
+          tokens.push(
+            <strong key={key++} className="legal-bold">
+              {inner}
+            </strong>
+          );
+        }
+      } else if (token.startsWith("*") && token.endsWith("*") && token.length >= 2) {
+        const inner = token.slice(1, -1).replace(/^\*+|\*+$/g, "");
+        if (inner) {
+          tokens.push(
+            <strong key={key++} className="legal-bold">
+              {inner}
+            </strong>
+          );
+        }
+      } else if (token.startsWith("`") && token.endsWith("`") && token.length >= 2) {
+        tokens.push(
+          <code key={key++} className="legal-code">
+            {token.slice(1, -1)}
+          </code>
+        );
+      } else if (token.startsWith("[Source") && token.endsWith("]")) {
+        tokens.push(
+          <span key={key++} className="legal-citation-tag">
+            {token}
+          </span>
+        );
+      }
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < t.length) {
+      const plain = t.slice(lastIndex).replace(/\*/g, "");
       if (plain) tokens.push(plain);
     }
-    const token = match[0];
-    if (token.startsWith("**") && token.endsWith("**") && token.length >= 4) {
-      const inner = token.slice(2, -2).replace(/^\*+|\*+$/g, "");
-      if (inner) {
-        tokens.push(
-          <strong key={key++} className="legal-bold">
-            {inner}
-          </strong>
-        );
-      }
-    } else if (token.startsWith("*") && token.endsWith("*") && token.length >= 2) {
-      const inner = token.slice(1, -1).replace(/^\*+|\*+$/g, "");
-      if (inner) {
-        tokens.push(
-          <strong key={key++} className="legal-bold">
-            {inner}
-          </strong>
-        );
-      }
-    } else if (token.startsWith("`") && token.endsWith("`") && token.length >= 2) {
-      tokens.push(
-        <code key={key++} className="legal-code">
-          {token.slice(1, -1)}
-        </code>
-      );
-    } else if (token.startsWith("[Source") && token.endsWith("]")) {
-      tokens.push(
-        <span key={key++} className="legal-citation-tag">
-          {token}
-        </span>
-      );
-    }
-    lastIndex = regex.lastIndex;
-  }
-  if (lastIndex < t.length) {
-    const plain = t.slice(lastIndex).replace(/\*/g, "");
-    if (plain) tokens.push(plain);
-  }
-  return tokens;
-};
+    return tokens;
+  };
 
-// Renders an assistant message as an executive, polished legal opinion document
-const LegalResponseView = ({ content }) => {
-  if (!content) return null;
+  // Renders an assistant message as an executive, polished legal opinion document
+  const LegalResponseView = ({ content }) => {
+    if (!content) return null;
 
-  // Clean raw artifacts (hashes, strange bullet tokens, dangling asterisks)
-  const cleaned = content
-    .replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**")
-    .replace(/^([ \t]*)#{1,6}[ \t]+/gm, "$1### ")
-    .replace(/:\*(?!\*)/g, ":");
+    // Clean raw artifacts (hashes, strange bullet tokens, dangling asterisks)
+    const cleaned = content
+      .replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**")
+      .replace(/^([ \t]*)#{1,6}[ \t]+/gm, "$1### ")
+      .replace(/:\*(?!\*)/g, ":");
 
-  const lines = cleaned.split("\n");
-  const blocks = [];
-  let currentList = null;
+    const lines = cleaned.split("\n");
+    const blocks = [];
+    let currentList = null;
 
-  for (let i = 0; i < lines.length; i++) {
-    const rawLine = lines[i];
-    const trimmed = rawLine.trim();
+    for (let i = 0; i < lines.length; i++) {
+      const rawLine = lines[i];
+      const trimmed = rawLine.trim();
 
-    // Skip empty lines or lone symbols without text (e.g. abandoned '•' or '*' bullet points)
-    if (!trimmed || !/[A-Za-z0-9]/.test(trimmed)) {
-      if (currentList) {
-        blocks.push(currentList);
-        currentList = null;
-      }
-      continue;
-    }
-
-    // Disclaimer check (e.g. *Disclaimer: ...*)
-    if (/^[\*_]*(?:disclaimer|note of caution):/i.test(trimmed)) {
-      if (currentList) {
-        blocks.push(currentList);
-        currentList = null;
-      }
-      const discText = trimmed
-        .replace(/^[\*_]*(?:disclaimer|note of caution):?[\*_]*/i, "")
-        .replace(/[\*_]+$/g, "")
-        .trim();
-      blocks.push({ type: "disclaimer", text: discText });
-      continue;
-    }
-
-    // Headings (e.g. "### 5. Title", "5. **Title**", or standalone "**Title:**")
-    const hashHeading = trimmed.match(/^#{1,6}\s*(.*)/);
-    const numBoldHeading = trimmed.match(/^([0-9]+\.)\s*\*{1,2}([^*]+)\*{1,2}:?$/);
-    const boldHeading = trimmed.match(/^\*{1,2}([^*]+)\*{1,2}:?$/);
-
-    if (hashHeading || numBoldHeading || boldHeading) {
-      if (currentList) {
-        blocks.push(currentList);
-        currentList = null;
-      }
-      let hText = "";
-      if (hashHeading) {
-        hText = hashHeading[1].replace(/\*/g, "").trim();
-      } else if (numBoldHeading) {
-        hText = `${numBoldHeading[1]} ${numBoldHeading[2]}`.replace(/\*/g, "").trim();
-      } else if (boldHeading) {
-        hText = boldHeading[1].replace(/\*/g, "").trim();
-      }
-      blocks.push({ type: "heading", text: hText });
-      continue;
-    }
-
-    // Bullet items
-    const bulletMatch = trimmed.match(/^[•\*\-\+][ \t]+(.*)/);
-    if (bulletMatch) {
-      const itemText = bulletMatch[1].trim();
-      if (itemText && /[A-Za-z0-9]/.test(itemText)) {
-        if (!currentList || currentList.type !== "bullet") {
-          if (currentList) blocks.push(currentList);
-          currentList = { type: "bullet", items: [] };
+      // Skip empty lines or lone symbols without text (e.g. abandoned '•' or '*' bullet points)
+      if (!trimmed || !/[A-Za-z0-9]/.test(trimmed)) {
+        if (currentList) {
+          blocks.push(currentList);
+          currentList = null;
         }
-        currentList.items.push(itemText);
+        continue;
       }
-      continue;
-    }
 
-    // Numbered items
-    const numMatch = trimmed.match(/^([0-9]+)\.[ \t]+(.*)/);
-    if (numMatch) {
-      const numText = numMatch[2].trim();
-      if (numText && /[A-Za-z0-9]/.test(numText)) {
-        if (!currentList || currentList.type !== "number") {
-          if (currentList) blocks.push(currentList);
-          currentList = { type: "number", items: [] };
+      // Disclaimer check (e.g. *Disclaimer: ...*)
+      if (/^[\*_]*(?:disclaimer|note of caution):/i.test(trimmed)) {
+        if (currentList) {
+          blocks.push(currentList);
+          currentList = null;
         }
-        currentList.items.push({ num: numMatch[1], text: numText });
+        const discText = trimmed
+          .replace(/^[\*_]*(?:disclaimer|note of caution):?[\*_]*/i, "")
+          .replace(/[\*_]+$/g, "")
+          .trim();
+        blocks.push({ type: "disclaimer", text: discText });
+        continue;
       }
-      continue;
-    }
 
-    // Blockquote
-    const quoteMatch = trimmed.match(/^>[ \t]+(.*)/);
-    if (quoteMatch) {
+      // Headings (e.g. "### 5. Title", "5. **Title**", or standalone "**Title:**")
+      const hashHeading = trimmed.match(/^#{1,6}\s*(.*)/);
+      const numBoldHeading = trimmed.match(/^([0-9]+\.)\s*\*{1,2}([^*]+)\*{1,2}:?$/);
+      const boldHeading = trimmed.match(/^\*{1,2}([^*]+)\*{1,2}:?$/);
+
+      if (hashHeading || numBoldHeading || boldHeading) {
+        if (currentList) {
+          blocks.push(currentList);
+          currentList = null;
+        }
+        let hText = "";
+        if (hashHeading) {
+          hText = hashHeading[1].replace(/\*/g, "").trim();
+        } else if (numBoldHeading) {
+          hText = `${numBoldHeading[1]} ${numBoldHeading[2]}`.replace(/\*/g, "").trim();
+        } else if (boldHeading) {
+          hText = boldHeading[1].replace(/\*/g, "").trim();
+        }
+        blocks.push({ type: "heading", text: hText });
+        continue;
+      }
+
+      // Bullet items
+      const bulletMatch = trimmed.match(/^[•\*\-\+][ \t]+(.*)/);
+      if (bulletMatch) {
+        const itemText = bulletMatch[1].trim();
+        if (itemText && /[A-Za-z0-9]/.test(itemText)) {
+          if (!currentList || currentList.type !== "bullet") {
+            if (currentList) blocks.push(currentList);
+            currentList = { type: "bullet", items: [] };
+          }
+          currentList.items.push(itemText);
+        }
+        continue;
+      }
+
+      // Numbered items
+      const numMatch = trimmed.match(/^([0-9]+)\.[ \t]+(.*)/);
+      if (numMatch) {
+        const numText = numMatch[2].trim();
+        if (numText && /[A-Za-z0-9]/.test(numText)) {
+          if (!currentList || currentList.type !== "number") {
+            if (currentList) blocks.push(currentList);
+            currentList = { type: "number", items: [] };
+          }
+          currentList.items.push({ num: numMatch[1], text: numText });
+        }
+        continue;
+      }
+
+      // Blockquote
+      const quoteMatch = trimmed.match(/^>[ \t]+(.*)/);
+      if (quoteMatch) {
+        if (currentList) {
+          blocks.push(currentList);
+          currentList = null;
+        }
+        blocks.push({ type: "quote", text: quoteMatch[1] });
+        continue;
+      }
+
+      // Paragraph
       if (currentList) {
         blocks.push(currentList);
         currentList = null;
       }
-      blocks.push({ type: "quote", text: quoteMatch[1] });
-      continue;
+      blocks.push({ type: "paragraph", text: trimmed });
     }
 
-    // Paragraph
     if (currentList) {
       blocks.push(currentList);
-      currentList = null;
     }
-    blocks.push({ type: "paragraph", text: trimmed });
-  }
 
-  if (currentList) {
-    blocks.push(currentList);
-  }
-
-  return (
-    <div className="legal-response-view">
-      {blocks.map((block, idx) => {
-        if (block.type === "heading") {
-          return (
-            <h4 key={idx} className="legal-response-heading">
-              {renderInlineLegalText(block.text)}
-            </h4>
-          );
-        }
-        if (block.type === "paragraph") {
-          return (
-            <p key={idx} className="legal-response-p">
-              {renderInlineLegalText(block.text)}
-            </p>
-          );
-        }
-        if (block.type === "bullet") {
-          return (
-            <ul key={idx} className="legal-response-list">
-              {block.items.map((item, itemIdx) => (
-                <li key={itemIdx} className="legal-response-list-item">
-                  <span className="legal-bullet-dot" />
-                  <span className="legal-item-content">{renderInlineLegalText(item)}</span>
-                </li>
-              ))}
-            </ul>
-          );
-        }
-        if (block.type === "number") {
-          return (
-            <ol key={idx} className="legal-response-steps">
-              {block.items.map((item, itemIdx) => (
-                <li key={itemIdx} className="legal-response-step">
-                  <span className="legal-step-num">{item.num}</span>
-                  <span className="legal-item-content">{renderInlineLegalText(item.text)}</span>
-                </li>
-              ))}
-            </ol>
-          );
-        }
-        if (block.type === "quote") {
-          return (
-            <blockquote key={idx} className="legal-response-quote">
-              {renderInlineLegalText(block.text)}
-            </blockquote>
-          );
-        }
-        if (block.type === "disclaimer") {
-          return (
-            <div key={idx} className="legal-response-disclaimer">
-              <div className="legal-disclaimer-header">
-                <span className="legal-disclaimer-icon">⚖️</span>
-                <span className="legal-disclaimer-title">LEGAL ADVISORY NOTICE</span>
+    return (
+      <div className="legal-response-view">
+        {blocks.map((block, idx) => {
+          if (block.type === "heading") {
+            return (
+              <h4 key={idx} className="legal-response-heading">
+                {renderInlineLegalText(block.text)}
+              </h4>
+            );
+          }
+          if (block.type === "paragraph") {
+            return (
+              <p key={idx} className="legal-response-p">
+                {renderInlineLegalText(block.text)}
+              </p>
+            );
+          }
+          if (block.type === "bullet") {
+            return (
+              <ul key={idx} className="legal-response-list">
+                {block.items.map((item, itemIdx) => (
+                  <li key={itemIdx} className="legal-response-list-item">
+                    <span className="legal-bullet-dot" />
+                    <span className="legal-item-content">{renderInlineLegalText(item)}</span>
+                  </li>
+                ))}
+              </ul>
+            );
+          }
+          if (block.type === "number") {
+            return (
+              <ol key={idx} className="legal-response-steps">
+                {block.items.map((item, itemIdx) => (
+                  <li key={itemIdx} className="legal-response-step">
+                    <span className="legal-step-num">{item.num}</span>
+                    <span className="legal-item-content">{renderInlineLegalText(item.text)}</span>
+                  </li>
+                ))}
+              </ol>
+            );
+          }
+          if (block.type === "quote") {
+            return (
+              <blockquote key={idx} className="legal-response-quote">
+                {renderInlineLegalText(block.text)}
+              </blockquote>
+            );
+          }
+          if (block.type === "disclaimer") {
+            return (
+              <div key={idx} className="legal-response-disclaimer">
+                <div className="legal-disclaimer-header">
+                  <span className="legal-disclaimer-icon">⚖️</span>
+                  <span className="legal-disclaimer-title">LEGAL ADVISORY NOTICE</span>
+                </div>
+                <p className="legal-disclaimer-body">{block.text}</p>
               </div>
-              <p className="legal-disclaimer-body">{block.text}</p>
-            </div>
-          );
-        }
-        return null;
-      })}
-    </div>
-  );
-};
+            );
+          }
+          return null;
+        })}
+      </div>
+    );
+  };
 
   // Helper to cleanly parse and render message content
   const renderMessageContent = (msg) => {
@@ -1163,6 +1279,12 @@ const LegalResponseView = ({ content }) => {
                   </button>
                   <button
                     className="message-action-btn"
+                    onClick={() => handleOpenPdf(msg, true)}
+                  >
+                    {`✏️ ${dict.assistant.editPdf}`}
+                  </button>
+                  <button
+                    className="message-action-btn"
                     onClick={() => handleDownloadPdf(msg)}
                     disabled={downloadingPdfId === msg.id}
                   >
@@ -1281,8 +1403,8 @@ const LegalResponseView = ({ content }) => {
                 {speechError
                   ? speechError
                   : isTranscribing
-                  ? dict.speech.transcribing
-                  : interimText || dict.speech.listening}
+                    ? dict.speech.transcribing
+                    : interimText || dict.speech.listening}
               </span>
               {speechError && (
                 <button
@@ -1305,10 +1427,10 @@ const LegalResponseView = ({ content }) => {
               sending
                 ? dict.assistant.placeholderSending
                 : pdfMode
-                ? dict.assistant.placeholderPdf
-                : linkedVault
-                ? `Find any change-of-control provisions in ${linkedVault.name} that could require consent, notice, or termination rights...`
-                : dict.assistant.placeholderDefault
+                  ? dict.assistant.placeholderPdf
+                  : linkedVault
+                    ? `Find any change-of-control provisions in ${linkedVault.name} that could require consent, notice, or termination rights...`
+                    : dict.assistant.placeholderDefault
             }
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -1598,27 +1720,94 @@ const LegalResponseView = ({ content }) => {
             <div className="pdf-preview-header">
               <div className="pdf-preview-title-wrap">
                 <span className="pdf-preview-badge">PDF</span>
-                <span className="pdf-preview-title">{pdfPreview.title}</span>
+                <span className="pdf-preview-title">
+                  {pdfPreview.editing ? pdfPreview.draftTitle || pdfPreview.title : pdfPreview.title}
+                </span>
               </div>
               <div className="pdf-preview-actions">
-                {pdfPreview.url && (
-                  <a
-                    href={pdfPreview.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-sm"
-                  >
-                    {dict.assistant.openInNewTab}
-                  </a>
-                )}
-                {pdfPreview.blob && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    onClick={() => triggerBlobDownload(pdfPreview.blob, pdfPreview.filename)}
-                  >
-                    {dict.assistant.downloadPdf}
-                  </button>
+                {!pdfPreview.editing ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() =>
+                        setPdfPreview((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                editing: true,
+                                draftTitle: prev.title,
+                                draftContent: prev.content,
+                                error: null,
+                              }
+                            : null,
+                        )
+                      }
+                      disabled={pdfPreview.loading}
+                    >
+                      {dict.assistant.edit}
+                    </button>
+                    {pdfPreview.url && (
+                      <a
+                        href={pdfPreview.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-sm"
+                      >
+                        {dict.assistant.openInNewTab}
+                      </a>
+                    )}
+                    {pdfPreview.blob && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => triggerBlobDownload(pdfPreview.blob, pdfPreview.filename)}
+                      >
+                        {dict.assistant.downloadPdf}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {(pdfPreview.draftTitle !== pdfPreview.originalTitle ||
+                      pdfPreview.draftContent !== pdfPreview.originalContent) && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() =>
+                          setPdfPreview((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  draftTitle: prev.originalTitle,
+                                  draftContent: prev.originalContent,
+                                  error: null,
+                                }
+                              : null,
+                          )
+                        }
+                        disabled={pdfPreview.loading}
+                      >
+                        {dict.assistant.resetEdits}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => commitPdfEdits({ download: false })}
+                      disabled={pdfPreview.loading}
+                    >
+                      {pdfPreview.loading ? dict.assistant.updatingPdf : dict.assistant.previewPdf}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => commitPdfEdits({ download: true })}
+                      disabled={pdfPreview.loading}
+                    >
+                      {pdfPreview.loading ? dict.assistant.updatingPdf : dict.assistant.downloadPdf}
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
@@ -1632,23 +1821,61 @@ const LegalResponseView = ({ content }) => {
               </div>
             </div>
             <div className="pdf-preview-body">
-              {pdfPreview.loading && (
-                <div className="pdf-preview-status">
-                  <span className="reasoning-spinner" />
-                  <span>{dict.assistant.openingPdf}</span>
+              {pdfPreview.editing ? (
+                <div className="pdf-editor-wrap">
+                  <div className="pdf-editor-hint">{dict.assistant.editPdfHint}</div>
+                  {pdfPreview.error && (
+                    <div className="pdf-editor-error">{pdfPreview.error}</div>
+                  )}
+                  <label className="pdf-editor-field">
+                    <span className="pdf-editor-label">{dict.assistant.docTitleLabel}</span>
+                    <input
+                      type="text"
+                      className="pdf-editor-input"
+                      value={pdfPreview.draftTitle}
+                      onChange={(e) =>
+                        setPdfPreview((prev) =>
+                          prev ? { ...prev, draftTitle: e.target.value, error: null } : null,
+                        )
+                      }
+                      disabled={pdfPreview.loading}
+                    />
+                  </label>
+                  <label className="pdf-editor-field pdf-editor-field-grow">
+                    <span className="pdf-editor-label">{dict.assistant.docContentLabel}</span>
+                    <textarea
+                      className="pdf-editor-textarea"
+                      value={pdfPreview.draftContent}
+                      onChange={(e) =>
+                        setPdfPreview((prev) =>
+                          prev ? { ...prev, draftContent: e.target.value, error: null } : null,
+                        )
+                      }
+                      disabled={pdfPreview.loading}
+                    />
+                  </label>
                 </div>
-              )}
-              {pdfPreview.error && (
-                <div className="pdf-preview-status pdf-preview-error">
-                  {pdfPreview.error}
-                </div>
-              )}
-              {pdfPreview.url && !pdfPreview.loading && (
-                <iframe
-                  className="pdf-preview-frame"
-                  src={pdfPreview.url}
-                  title={pdfPreview.title}
-                />
+              ) : (
+                <>
+                  {pdfPreview.loading && (
+                    <div className="pdf-preview-status">
+                      <span className="reasoning-spinner" />
+                      <span>{dict.assistant.openingPdf}</span>
+                    </div>
+                  )}
+                  {pdfPreview.error && (
+                    <div className="pdf-preview-status pdf-preview-error">
+                      {pdfPreview.error}
+                    </div>
+                  )}
+                  {pdfPreview.url && !pdfPreview.loading && (
+                    <iframe
+                      className="pdf-preview-frame"
+                      src={pdfPreview.url}
+                      title={pdfPreview.title}
+                    />
+                  )}
+                </>
               )}
             </div>
           </div>
