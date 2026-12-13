@@ -1,149 +1,67 @@
 import { useState, useEffect } from "react";
-import { workflowsApi } from "../api/client";
+import { chatApi, vaultApi, workflowsApi } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
 import { useSpeechToText } from "../hooks/useSpeechToText";
 import SpeechMicButton from "../components/SpeechMicButton";
 import "./Workflows.css";
 
-// Built-in workflow templates with rich defaults for Indian legal practice
-const TEMPLATES = [
-  {
-    title: "Contract Review",
-    desc: "Analyze contracts clause-by-clause against your playbook. Flags risks, missing terms, and non-standard language under Indian law.",
-    category: "contracts",
-    badge: "Contracts",
-    steps: ["Review Focus", "AI Risk Scan", "Executive Report"],
-    options: [
-      "M&A Due Diligence & Change of Control",
-      "Vendor Risk & Indemnity Assessment",
-      "Employment & IP Assignment Audit",
-      "General Regulatory & Enforceability Review",
-    ],
-    defaultContext:
-      "Agreement between Alpha Tech Services Pvt Ltd ('Vendor') and Zeta Retail India Ltd ('Customer').\n\n" +
-      "Section 8 (Limitation of Liability): 'Vendor maximum aggregate liability shall under no circumstances exceed the total fees paid in the preceding 1 month.'\n\n" +
-      "Section 12 (Termination): 'Vendor may terminate for convenience upon 7 days written notice. Customer shall have no right of termination for convenience.'\n\n" +
-      "Section 15 (Governing Law): 'Governing Law: England and Wales. Dispute Resolution: LCIA London.'",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" />
-      </svg>
-    ),
-  },
-  {
-    title: "Due Diligence Checklist",
-    desc: "Systematically review all data room documents against a configurable due diligence matrix under Companies Act 2013.",
-    category: "due_diligence",
-    badge: "M&A Diligence",
-    steps: ["Entity Scope", "Statutory Diligence", "Findings Report"],
-    options: [
-      "Private Limited Company (Startup / Growth Stage)",
-      "Listed Public Company (SEBI LODR Compliance)",
-      "DPIIT-Recognized Startup (Angel Tax & Exemptions)",
-      "Limited Liability Partnership (LLP Act 2008)",
-    ],
-    defaultContext:
-      "Target: NeoScale Logistics Pvt Ltd (Incorporated Jan 2021, Bangalore).\n\n" +
-      "Authorized Capital: Rs. 50,00,000; Paid-up: Rs. 10,00,000.\n" +
-      "1. Form PAS-3 for Series A equity allotment filed with 45 days delay at RoC Bangalore.\n" +
-      "2. 2 independent software contractors engaged without signed intellectual property assignment agreements.\n" +
-      "3. Lease deed for primary fulfillment center unregistered under the Registration Act, 1908.",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-      </svg>
-    ),
-  },
-  {
-    title: "Compliance Audit",
-    desc: "Scan organizational documents against SEBI, RBI, MCA, and DPDP Act 2023 regulatory requirements.",
-    category: "compliance",
-    badge: "Regulatory",
-    steps: ["Regulatory Framework", "Gap Analyzer", "Compliance Scorecard"],
-    options: [
-      "MCA — Companies Act 2013 & Secretarial Standards",
-      "SEBI — LODR & Insider Trading (PIT) Regulations",
-      "RBI — Digital Lending Guidelines & NBFC Norms",
-      "DPDP Act 2023 — Data Protection & Privacy Governance",
-    ],
-    defaultContext:
-      "Company: FinBridge Technologies India Pvt Ltd (Digital lending service provider partnered with a licensed NBFC).\n\n" +
-      "Scope of Audit:\n" +
-      "1. Adherence to RBI Digital Lending Guidelines 2022 regarding borrower consent and data localization.\n" +
-      "2. Maintenance of First Loss Default Guarantee (FLDG) within 5% portfolio limits.\n" +
-      "3. Annual Secretarial return MGT-7 and AOC-4 filing timeline status under Companies Act 2013.",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-      </svg>
-    ),
-  },
-  {
-    title: "Legal Research",
-    desc: "Multi-step research across Indian statute corpus and judicial precedents with cited doctrines.",
-    category: "research",
-    badge: "Research",
-    steps: ["Legal Domain", "Precedent Synthesis", "Research Memo"],
-    options: [
-      "Corporate Law & Shareholder Disputes (Companies Act / NCLT)",
-      "Commercial Contracts, Injunctions & Damages (Contract Act 1872)",
-      "Domestic & International Commercial Arbitration (A&C Act 1996)",
-      "Digital Economy & Data Privacy (DPDP Act 2023 / IT Act 2000)",
-    ],
-    defaultContext:
-      "What is the current legal enforceability of post-termination non-solicitation clauses for employees and customers under Section 27 of the Indian Contract Act, 1872? Can an Indian court grant an interim injunction under the Specific Relief Act, 1963?",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-      </svg>
-    ),
-  },
-  {
-    title: "Draft Generation",
-    desc: "Generate professional, ready-to-execute legal documents tailored to Indian jurisdiction and dispute resolution.",
-    category: "drafting",
-    badge: "Drafting",
-    steps: ["Agreement Type", "Drafting Engine", "Executable Draft"],
-    options: [
-      "Mutual Non-Disclosure Agreement (NDA)",
-      "Consultancy & Professional Services Agreement",
-      "Board Resolution (Section 179 Companies Act 2013)",
-      "Director Independence Declaration (Section 149(6))",
-    ],
-    defaultContext:
-      "Parties: Specter Technologies India Pvt Ltd ('Disclosing Party') and Meridian Capital Advisors LLP ('Receiving Party').\n\n" +
-      "Commercial Purpose: Evaluation of proprietary AI legal technology integration.\n" +
-      "Term: 2 years from Effective Date.\n" +
-      "Governing Law: Laws of India. Seat of Arbitration: New Delhi under Arbitration and Conciliation Act, 1996.",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-      </svg>
-    ),
-  },
-  {
-    title: "Clause Comparison",
-    desc: "Compare contract clauses side-by-side, analyzing leverage, legal exposure, and compromise fallbacks.",
-    category: "contracts",
-    badge: "Comparison",
-    steps: ["Clause Category", "Variance Analysis", "Comparison Matrix"],
-    options: [
-      "Limitation of Liability & Indemnity Caps",
-      "Non-Compete, Non-Solicit & Exclusivity (Section 27)",
-      "Termination for Convenience & Material Breach Remedies",
-      "Intellectual Property Ownership & Moral Rights Waiver",
-    ],
-    defaultContext:
-      "Clause Version A (Customer Draft):\n'The Vendor shall unconditionally defend, indemnify, and hold harmless the Customer against any and all claims, losses, damages, liabilities, and expenses arising out of any breach, negligence, or willful misconduct without any monetary cap.'\n\n" +
-      "vs\n\n" +
-      "Clause Version B (Vendor Redline):\n'Vendor liability under this indemnity shall be strictly limited to direct damages and shall not exceed the fees paid in the last 12 months, excluding all indirect, consequential, or punitive damages.'",
-    icon: (
+const CATEGORY_OPTIONS = [
+  { value: "contracts", label: "Contracts" },
+  { value: "due_diligence", label: "M&A Diligence" },
+  { value: "compliance", label: "Regulatory" },
+  { value: "research", label: "Research" },
+  { value: "drafting", label: "Drafting" },
+  { value: "general", label: "Custom" },
+];
+
+function getWorkflowIcon(category, name = "") {
+  const lower = name.toLowerCase();
+  if (lower.includes("comparison") || lower.includes("variance")) {
+    return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" />
       </svg>
-    ),
-  },
-];
+    );
+  }
+  switch (category) {
+    case "due_diligence":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </svg>
+      );
+    case "compliance":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      );
+    case "research":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+      );
+    case "drafting":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+        </svg>
+      );
+    case "contracts":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+      );
+    default:
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      );
+  }
+}
 
 // Renders inline formatted elements (**bold**, *italic*, `code`, and risk badges)
 function renderWorkflowInline(text) {
@@ -388,20 +306,39 @@ function WorkflowReportView({ content }) {
 
 export default function Workflows() {
   const { lang, dict } = useLanguage();
+  const [templates, setTemplates] = useState([]);
+  const [activeModel, setActiveModel] = useState("");
   const [workflows, setWorkflows] = useState([]);
   const [runs, setRuns] = useState([]);
+  const [vaultDocs, setVaultDocs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("templates"); // "templates" | "mine" | "history"
   const [creating, setCreating] = useState(null);
   const [error, setError] = useState(null);
 
+  // Custom Workflow Builder Modal State
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [customCategory, setCustomCategory] = useState("contracts");
+  const [customDesc, setCustomDesc] = useState("");
+  const [customFocusText, setCustomFocusText] = useState("");
+  const [customPrompt, setCustomPrompt] = useState("");
+  const [creatingCustom, setCreatingCustom] = useState(false);
+
   // Runner Modal State
   const [activeWorkflow, setActiveWorkflow] = useState(null);
+  const [runnerSteps, setRunnerSteps] = useState([]);
+  const [runnerOptions, setRunnerOptions] = useState([]);
   const [runnerFocus, setRunnerFocus] = useState("");
+  const [customFocusInput, setCustomFocusInput] = useState("");
+  const [selectedDocId, setSelectedDocId] = useState("");
   const [runnerContext, setRunnerContext] = useState("");
+  const [runnerSampleContext, setRunnerSampleContext] = useState("");
+  const [runnerError, setRunnerError] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
   const [activeRunResult, setActiveRunResult] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const {
     isListening,
@@ -418,9 +355,17 @@ export default function Workflows() {
   const load = async () => {
     setLoading(true);
     try {
-      const [w, r] = await Promise.all([workflowsApi.list(), workflowsApi.listRuns()]);
+      const [tmplRes, w, r, docs] = await Promise.all([
+        workflowsApi.listTemplates().catch(() => ({ templates: [], active_model: "" })),
+        workflowsApi.list(),
+        workflowsApi.listRuns(),
+        vaultApi.listAllDocuments().catch(() => []),
+      ]);
+      setTemplates(tmplRes?.templates || []);
+      setActiveModel(tmplRes?.active_model || "");
       setWorkflows(w || []);
       setRuns(r || []);
+      setVaultDocs(docs || []);
     } catch (err) {
       console.error("Failed to load workflows:", err);
     } finally {
@@ -432,11 +377,14 @@ export default function Workflows() {
     load();
   }, []);
 
+  const findTemplateFor = (workflow) =>
+    templates.find((t) => t.name.toLowerCase() === (workflow?.name || "").toLowerCase()) || null;
+
   const addWorkflowFromTemplate = async (t) => {
-    setCreating(t.title);
+    setCreating(t.name);
     setError(null);
     try {
-      await workflowsApi.create(t.title, t.category, t.desc);
+      await workflowsApi.create(t.name, t.category, t.description);
       await load();
       setTab("mine");
     } catch (err) {
@@ -446,28 +394,92 @@ export default function Workflows() {
     }
   };
 
-  const openRunner = (workflow, template = null) => {
-    const tmpl =
-      template ||
-      TEMPLATES.find((t) => t.title.toLowerCase() === (workflow.name || "").toLowerCase()) ||
-      TEMPLATES[0];
+  const handleCreateCustomWorkflow = async (e) => {
+    e.preventDefault();
+    if (!customName.trim() || creatingCustom) return;
+    setCreatingCustom(true);
+    setError(null);
+    try {
+      const focusOptions = customFocusText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      await workflowsApi.create({
+        name: customName.trim(),
+        category: customCategory,
+        description: customDesc.trim() || null,
+        focus_options: focusOptions.length > 0 ? focusOptions : null,
+        prompt_template: customPrompt.trim() || null,
+      });
+      setShowCreateModal(false);
+      setCustomName("");
+      setCustomCategory("contracts");
+      setCustomDesc("");
+      setCustomFocusText("");
+      setCustomPrompt("");
+      await load();
+      setTab("mine");
+    } catch (err) {
+      setError(err.message || "Failed to create custom workflow");
+    } finally {
+      setCreatingCustom(false);
+    }
+  };
+
+  const openRunner = async (workflow, template = null) => {
+    const tmpl = template || findTemplateFor(workflow);
+    const stepLabels = workflow.step_labels || tmpl?.step_labels || ["Focus & Scope", "AI Analysis", "Report"];
+    const options = workflow.focus_options || tmpl?.focus_options || [];
+    const sampleCtx = tmpl?.sample_context || "";
 
     setActiveWorkflow(workflow);
-    setRunnerFocus(tmpl.options[0]);
-    setRunnerContext(tmpl.defaultContext);
+    setRunnerSteps(stepLabels);
+    setRunnerOptions(options);
+    setRunnerFocus(options[0] || "__custom__");
+    setCustomFocusInput("");
+    setSelectedDocId("");
+    setRunnerContext("");
+    setRunnerSampleContext(sampleCtx);
+    setRunnerError(null);
     setActiveRunResult(null);
+
+    if (workflow?.id) {
+      try {
+        const detail = await workflowsApi.get(workflow.id);
+        const concreteSteps = detail?.steps || [];
+        if (concreteSteps.length > 0) {
+          const labels = concreteSteps.map(
+            (s) => s.collects_label || s.config?.title || s.type
+          );
+          const selStep = concreteSteps.find((s) => s.type === "selection");
+          const stepOpts = (selStep?.config?.options || [])
+            .map((o) => (typeof o === "string" ? o : o.label || o.value))
+            .filter(Boolean);
+          const promptStep = concreteSteps.find((s) => s.type === "prompt");
+          setRunnerSteps(labels);
+          if (stepOpts.length > 0) {
+            setRunnerOptions(stepOpts);
+            setRunnerFocus(stepOpts[0]);
+          }
+          if (promptStep?.config?.default_context) {
+            setRunnerSampleContext(promptStep.config.default_context);
+          }
+        }
+      } catch {
+        // Keep metadata already loaded on workflow/template
+      }
+    }
   };
 
   const quickRunTemplate = async (t) => {
     setError(null);
     try {
-      // Find existing workflow or create one
-      let wf = workflows.find((w) => w.name.toLowerCase() === t.title.toLowerCase());
+      let wf = workflows.find((w) => w.name.toLowerCase() === t.name.toLowerCase());
       if (!wf) {
-        wf = await workflowsApi.create(t.title, t.category, t.desc);
+        wf = await workflowsApi.create(t.name, t.category, t.description);
         await load();
       }
-      openRunner(wf, t);
+      await openRunner(wf, t);
     } catch (err) {
       setError(err.message || "Failed to initialize workflow");
     }
@@ -475,21 +487,36 @@ export default function Workflows() {
 
   const executeRun = async () => {
     if (!activeWorkflow || isRunning) return;
+    const effectiveFocus =
+      runnerFocus === "__custom__"
+        ? customFocusInput.trim() || activeWorkflow.name
+        : runnerFocus;
+
+    if (!selectedDocId && !runnerContext.trim()) {
+      setRunnerError(dict.workflows.inputRequired);
+      return;
+    }
+
     if (isListening) stopListening();
     clearSpeechError();
     setIsRunning(true);
+    setRunnerError(null);
     setError(null);
 
     try {
-      const run = await workflowsApi.startRun(activeWorkflow.id, {
-        focus: runnerFocus,
-        matter_input: runnerContext,
+      const inputs = {
+        focus: effectiveFocus,
+        matter_input: runnerContext.trim(),
         language: lang,
-      });
+      };
+      if (selectedDocId) {
+        inputs.document_id = selectedDocId;
+      }
+      const run = await workflowsApi.startRun(activeWorkflow.id, inputs);
       setActiveRunResult(run);
       await load();
     } catch (err) {
-      setError(err.message || "Workflow execution failed");
+      setRunnerError(err.message || "Workflow execution failed");
     } finally {
       setIsRunning(false);
     }
@@ -507,16 +534,63 @@ export default function Workflows() {
     }
   };
 
+  const deleteHistoricalRun = async (runId, e) => {
+    e.stopPropagation();
+    if (!window.confirm(dict.workflows.confirmDeleteRun)) return;
+    try {
+      await workflowsApi.deleteRun(runId);
+      setRuns((prev) => prev.filter((r) => r.id !== runId));
+    } catch (err) {
+      setError(err.message || "Failed to delete run");
+    }
+  };
+
   const viewHistoricalRun = (run) => {
     const wf = workflows.find((w) => w.id === run.workflow_id) || {
       name: run.collected_values?.workflow_name || "Workflow",
       id: run.workflow_id,
     };
+    const tmpl = findTemplateFor(wf);
+    const stepLabels =
+      (run.collected_values?.steps || []).map((s) => s.label).filter(Boolean);
     setActiveWorkflow(wf);
+    setRunnerSteps(
+      stepLabels.length > 0
+        ? stepLabels
+        : wf.step_labels || tmpl?.step_labels || ["Focus & Scope", "AI Analysis", "Report"]
+    );
+    const opts = wf.focus_options || tmpl?.focus_options || [];
+    setRunnerOptions(opts);
+    const savedFocus = run.collected_values?.inputs?.focus || opts[0] || "";
+    if (opts.includes(savedFocus)) {
+      setRunnerFocus(savedFocus);
+      setCustomFocusInput("");
+    } else {
+      setRunnerFocus("__custom__");
+      setCustomFocusInput(savedFocus);
+    }
+    setSelectedDocId(run.collected_values?.document_id || "");
+    setRunnerContext(run.collected_values?.inputs?.matter_input || "");
+    setRunnerSampleContext(tmpl?.sample_context || "");
+    setRunnerError(null);
     setActiveRunResult(run);
-    const tmpl = TEMPLATES.find((t) => t.title.toLowerCase() === (wf.name || "").toLowerCase()) || TEMPLATES[0];
-    setRunnerFocus(run.collected_values?.inputs?.focus || tmpl.options[0]);
-    setRunnerContext(run.collected_values?.inputs?.matter_input || tmpl.defaultContext);
+  };
+
+  const handleExportPdf = async () => {
+    const content = activeRunResult?.collected_values?.final_output || "";
+    if (!content || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      await chatApi.exportPdf({
+        title: activeWorkflow?.name || "SpecterAI Workflow Report",
+        content,
+        language: lang,
+      });
+    } catch (err) {
+      setRunnerError(err.message || "Failed to export PDF");
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   const copyToClipboard = (text) => {
@@ -538,24 +612,33 @@ export default function Workflows() {
           </div>
         </div>
 
-        <div className="workflows-tabs">
+        <div className="workflows-header-actions">
+          <div className="workflows-tabs">
+            <button
+              className={`workflows-tab-btn ${tab === "templates" ? "active" : ""}`}
+              onClick={() => setTab("templates")}
+            >
+              {dict.workflows.tabTemplates} ({templates.length})
+            </button>
+            <button
+              className={`workflows-tab-btn ${tab === "mine" ? "active" : ""}`}
+              onClick={() => setTab("mine")}
+            >
+              {dict.workflows.tabMine} ({workflows.length})
+            </button>
+            <button
+              className={`workflows-tab-btn ${tab === "history" ? "active" : ""}`}
+              onClick={() => setTab("history")}
+            >
+              {dict.workflows.tabHistory} ({runs.length})
+            </button>
+          </div>
+
           <button
-            className={`workflows-tab-btn ${tab === "templates" ? "active" : ""}`}
-            onClick={() => setTab("templates")}
+            className="btn btn-primary btn-sm"
+            onClick={() => setShowCreateModal(true)}
           >
-            {dict.workflows.tabTemplates} ({TEMPLATES.length})
-          </button>
-          <button
-            className={`workflows-tab-btn ${tab === "mine" ? "active" : ""}`}
-            onClick={() => setTab("mine")}
-          >
-            {dict.workflows.tabMine} ({workflows.length})
-          </button>
-          <button
-            className={`workflows-tab-btn ${tab === "history" ? "active" : ""}`}
-            onClick={() => setTab("history")}
-          >
-            {dict.workflows.tabHistory} ({runs.length})
+            {dict.workflows.newWorkflow}
           </button>
         </div>
       </div>
@@ -568,46 +651,52 @@ export default function Workflows() {
 
       {/* ─── TAB 1: TEMPLATES ─── */}
       {tab === "templates" && (
-        <div className="grid-3">
-          {TEMPLATES.map((w) => (
-            <div key={w.title} className="card workflow-card" style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-                <div className="workflow-icon">{w.icon}</div>
-                <span className="workflow-cat-badge">{w.badge}</span>
-              </div>
+        loading && templates.length === 0 ? (
+          <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "32px 0", textAlign: "center" }}>
+            {dict.workflows.loading}
+          </div>
+        ) : (
+          <div className="workflows-grid">
+            {templates.map((w) => (
+              <div key={w.name} className="card workflow-card" style={{ display: "flex", flexDirection: "column" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                  <div className="workflow-icon">{getWorkflowIcon(w.category, w.name)}</div>
+                  <span className="workflow-cat-badge">{w.badge}</span>
+                </div>
 
-              <h3 className="workflow-title" style={{ marginTop: 6 }}>{w.title}</h3>
-              <p className="workflow-desc">{w.desc}</p>
+                <h3 className="workflow-title" style={{ marginTop: 6 }}>{w.name}</h3>
+                <p className="workflow-desc">{w.description}</p>
 
-              {/* Pipeline Ribbon */}
-              <div className="workflow-pipeline-ribbon">
-                {w.steps.map((st, idx) => (
-                  <span key={st} className="workflow-pipeline-node">
-                    <span className="workflow-pipeline-num">{idx + 1}</span>
-                    <span>{st}</span>
-                    {idx < w.steps.length - 1 && <span className="workflow-pipeline-arrow">→</span>}
-                  </span>
-                ))}
-              </div>
+                {/* Pipeline Ribbon */}
+                <div className="workflow-pipeline-ribbon">
+                  {(w.step_labels || []).map((st, idx) => (
+                    <span key={`${w.name}-${st}`} className="workflow-pipeline-node">
+                      <span className="workflow-pipeline-num">{idx + 1}</span>
+                      <span>{st}</span>
+                      {idx < w.step_labels.length - 1 && <span className="workflow-pipeline-arrow">→</span>}
+                    </span>
+                  ))}
+                </div>
 
-              <div className="workflow-footer" style={{ marginTop: "auto" }}>
-                <button
-                  className="btn btn-sm"
-                  onClick={() => quickRunTemplate(w)}
-                >
-                  {dict.workflows.quickRun}
-                </button>
-                <button
-                  className="btn btn-sm btn-primary"
-                  onClick={() => addWorkflowFromTemplate(w)}
-                  disabled={creating === w.title}
-                >
-                  {creating === w.title ? dict.workflows.adding : dict.workflows.useTemplate}
-                </button>
+                <div className="workflow-footer" style={{ marginTop: "auto" }}>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => quickRunTemplate(w)}
+                  >
+                    {dict.workflows.quickRun}
+                  </button>
+                  <button
+                    className="btn btn-sm btn-primary"
+                    onClick={() => addWorkflowFromTemplate(w)}
+                    disabled={creating === w.name}
+                  >
+                    {creating === w.name ? dict.workflows.adding : dict.workflows.useTemplate}
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )
       )}
 
       {/* ─── TAB 2: MY WORKFLOWS ─── */}
@@ -622,34 +711,40 @@ export default function Workflows() {
             <p style={{ color: "var(--text-dim)", fontSize: 13, marginBottom: 20 }}>
               {dict.workflows.emptyMineDesc}
             </p>
-            <button className="btn btn-primary" onClick={() => setTab("templates")}>
-              {dict.workflows.browseTemplates}
-            </button>
+            <div style={{ display: "flex", justifyContent: "center", gap: 10 }}>
+              <button className="btn" onClick={() => setShowCreateModal(true)}>
+                {dict.workflows.newWorkflow}
+              </button>
+              <button className="btn btn-primary" onClick={() => setTab("templates")}>
+                {dict.workflows.browseTemplates}
+              </button>
+            </div>
           </div>
         ) : (
-          <div className="grid-3">
+          <div className="workflows-grid">
             {workflows.map((w) => {
-              const tmpl = TEMPLATES.find((t) => t.title.toLowerCase() === (w.name || "").toLowerCase()) || TEMPLATES[0];
+              const tmpl = findTemplateFor(w);
+              const steps = w.step_labels || tmpl?.step_labels || ["Focus & Scope", "AI Analysis", "Report"];
               const runCount = runCountFor(w.id);
 
               return (
                 <div key={w.id} className="card workflow-card" style={{ display: "flex", flexDirection: "column" }}>
-                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-                    <div className="workflow-icon">{tmpl.icon}</div>
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                    <div className="workflow-icon">{getWorkflowIcon(w.category, w.name)}</div>
                     <span className="badge" style={{ background: "rgba(39, 174, 96, 0.1)", color: "#27ae60", fontSize: 11 }}>
                       {dict.workflows.activePipeline}
                     </span>
                   </div>
 
                   <h3 className="workflow-title" style={{ marginTop: 6 }}>{w.name}</h3>
-                  <p className="workflow-desc">{w.description || "Autonomous multi-step execution pipeline"}</p>
+                  <p className="workflow-desc">{w.description || tmpl?.description || "Custom multi-step AI legal pipeline"}</p>
 
                   <div className="workflow-pipeline-ribbon">
-                    {tmpl.steps.map((st, idx) => (
-                      <span key={st} className="workflow-pipeline-node">
+                    {steps.map((st, idx) => (
+                      <span key={`${w.id}-${st}`} className="workflow-pipeline-node">
                         <span className="workflow-pipeline-num">{idx + 1}</span>
                         <span>{st}</span>
-                        {idx < tmpl.steps.length - 1 && <span className="workflow-pipeline-arrow">→</span>}
+                        {idx < steps.length - 1 && <span className="workflow-pipeline-arrow">→</span>}
                       </span>
                     ))}
                   </div>
@@ -701,31 +796,149 @@ export default function Workflows() {
               const output = r.collected_values?.final_output || "";
               const focus = r.collected_values?.inputs?.focus || "Standard";
               const wfName = r.collected_values?.workflow_name || "Workflow Execution";
+              const docName = r.collected_values?.document_name;
 
               return (
                 <div key={r.id} className="workflow-history-row">
-                  <div style={{ flex: 1, paddingRight: 20 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                  <div style={{ flex: 1, minWidth: 0, paddingRight: 20 }}>
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
                       <strong style={{ fontSize: 14 }}>{wfName}</strong>
                       <span className="badge badge-green" style={{ fontSize: 10 }}>{dict.workflows.completed}</span>
+                      {docName && (
+                        <span className="badge" style={{ fontSize: 10, background: "rgba(60, 42, 30, 0.08)", color: "var(--accent)" }}>
+                          {docName}
+                        </span>
+                      )}
                       <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{dateStr}</span>
                     </div>
                     <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 4 }}>
                       {dict.workflows.parameter} <em>{focus}</em>
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 640 }}>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {output.slice(0, 150)}…
                     </div>
                   </div>
 
-                  <button className="btn btn-sm btn-primary" onClick={() => viewHistoricalRun(r)}>
-                    {dict.workflows.viewOutput}
-                  </button>
+                  <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                    <button
+                      className="btn btn-sm"
+                      style={{ color: "var(--red)" }}
+                      onClick={(e) => deleteHistoricalRun(r.id, e)}
+                    >
+                      {dict.workflows.deleteRun}
+                    </button>
+                    <button className="btn btn-sm btn-primary" onClick={() => viewHistoricalRun(r)}>
+                      {dict.workflows.viewOutput}
+                    </button>
+                  </div>
                 </div>
               );
             })}
           </div>
         )
+      )}
+
+      {/* ─── CREATE CUSTOM WORKFLOW MODAL ─── */}
+      {showCreateModal && (
+        <div className="workflow-modal-overlay" onClick={() => !creatingCustom && setShowCreateModal(false)}>
+          <div className="workflow-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="workflow-modal-header">
+              <div>
+                <h2 className="workflow-modal-title">{dict.workflows.createTitle}</h2>
+                <div className="workflow-modal-subtitle">{dict.workflows.createSubtitle}</div>
+              </div>
+              <button
+                className="btn btn-sm"
+                onClick={() => !creatingCustom && setShowCreateModal(false)}
+                disabled={creatingCustom}
+              >
+                ✕ {dict.workflows.close}
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCustomWorkflow} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+              <div className="workflow-modal-body">
+                <div>
+                  <label className="workflow-input-label">{dict.workflows.wfName}</label>
+                  <input
+                    className="workflow-select"
+                    style={{ cursor: "text" }}
+                    value={customName}
+                    onChange={(e) => setCustomName(e.target.value)}
+                    placeholder={dict.workflows.wfNamePh}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="workflow-input-label">{dict.workflows.wfCategory}</label>
+                  <select
+                    className="workflow-select"
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                  >
+                    {CATEGORY_OPTIONS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="workflow-input-label">{dict.workflows.wfDesc}</label>
+                  <input
+                    className="workflow-select"
+                    style={{ cursor: "text" }}
+                    value={customDesc}
+                    onChange={(e) => setCustomDesc(e.target.value)}
+                    placeholder={dict.workflows.wfDescPh}
+                  />
+                </div>
+
+                <div>
+                  <label className="workflow-input-label">{dict.workflows.wfFocusOptions}</label>
+                  <textarea
+                    className="workflow-textarea"
+                    style={{ minHeight: 80 }}
+                    value={customFocusText}
+                    onChange={(e) => setCustomFocusText(e.target.value)}
+                    placeholder={dict.workflows.wfFocusOptionsPh}
+                  />
+                </div>
+
+                <div>
+                  <label className="workflow-input-label">{dict.workflows.wfPrompt}</label>
+                  <textarea
+                    className="workflow-textarea"
+                    style={{ minHeight: 96 }}
+                    value={customPrompt}
+                    onChange={(e) => setCustomPrompt(e.target.value)}
+                    placeholder={dict.workflows.wfPromptPh}
+                  />
+                </div>
+              </div>
+
+              <div className="workflow-modal-footer">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setShowCreateModal(false)}
+                  disabled={creatingCustom}
+                >
+                  {dict.workflows.close}
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={creatingCustom || !customName.trim()}
+                >
+                  {creatingCustom ? dict.workflows.creatingBtn : dict.workflows.createBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* ─── INTERACTIVE WORKFLOW RUNNER MODAL ─── */}
@@ -737,7 +950,7 @@ export default function Workflows() {
               <div>
                 <h2 className="workflow-modal-title">{activeWorkflow.name}</h2>
                 <div className="workflow-modal-subtitle">
-                  {dict.workflows.modalSubtitle}
+                  {activeWorkflow.description || dict.workflows.modalSubtitle}
                 </div>
               </div>
               <button
@@ -752,28 +965,26 @@ export default function Workflows() {
             {/* Modal Body */}
             <div className="workflow-modal-body">
               {/* Step Tracker */}
-              {(() => {
-                const tmpl =
-                  TEMPLATES.find((t) => t.title.toLowerCase() === (activeWorkflow.name || "").toLowerCase()) ||
-                  TEMPLATES[0];
+              <div className="workflow-step-tracker">
+                <div className="workflow-step-pill completed">
+                  <div className="workflow-step-indicator">✓</div>
+                  <span>1. {runnerSteps[0] || "Focus & Scope"}</span>
+                </div>
+                <div className={`workflow-step-pill ${isRunning ? "running" : activeRunResult ? "completed" : ""}`}>
+                  <div className="workflow-step-indicator">{activeRunResult ? "✓" : "2"}</div>
+                  <span>2. {runnerSteps[1] || "AI Analysis"}</span>
+                </div>
+                <div className={`workflow-step-pill ${activeRunResult ? "completed" : ""}`}>
+                  <div className="workflow-step-indicator">{activeRunResult ? "✓" : "3"}</div>
+                  <span>3. {runnerSteps[2] || "Report"}</span>
+                </div>
+              </div>
 
-                return (
-                  <div className="workflow-step-tracker">
-                    <div className={`workflow-step-pill ${activeRunResult ? "completed" : "completed"}`}>
-                      <div className="workflow-step-indicator">✓</div>
-                      <span>1. {tmpl.steps[0]}</span>
-                    </div>
-                    <div className={`workflow-step-pill ${isRunning ? "running" : activeRunResult ? "completed" : ""}`}>
-                      <div className="workflow-step-indicator">{activeRunResult ? "✓" : "2"}</div>
-                      <span>2. {tmpl.steps[1]}</span>
-                    </div>
-                    <div className={`workflow-step-pill ${activeRunResult ? "completed" : ""}`}>
-                      <div className="workflow-step-indicator">{activeRunResult ? "✓" : "3"}</div>
-                      <span>3. {tmpl.steps[2]}</span>
-                    </div>
-                  </div>
-                );
-              })()}
+              {runnerError && (
+                <div style={{ color: "#c0392b", fontSize: 13, padding: "10px 14px", background: "rgba(192,57,43,0.08)", borderRadius: 8, border: "1px solid rgba(192,57,43,0.2)" }}>
+                  {runnerError}
+                </div>
+              )}
 
               {/* Configuration Area */}
               {!activeRunResult && (
@@ -789,31 +1000,85 @@ export default function Workflows() {
                       onChange={(e) => setRunnerFocus(e.target.value)}
                       disabled={isRunning}
                     >
-                      {(
-                        TEMPLATES.find(
-                          (t) => t.title.toLowerCase() === (activeWorkflow.name || "").toLowerCase()
-                        )?.options || [runnerFocus]
-                      ).map((opt) => (
+                      {runnerOptions.map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
                         </option>
                       ))}
+                      <option value="__custom__">{dict.workflows.customFocusPh}</option>
                     </select>
-                  </div>
-
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <label className="workflow-input-label" style={{ marginBottom: 0 }}>{dict.workflows.matterContext}</label>
-                      <SpeechMicButton
-                        size="sm"
-                        isListening={isListening}
-                        isTranscribing={isTranscribing}
-                        onClick={toggleListening}
+                    {runnerFocus === "__custom__" && (
+                      <input
+                        className="workflow-select"
+                        style={{ marginTop: 8, cursor: "text" }}
+                        value={customFocusInput}
+                        onChange={(e) => setCustomFocusInput(e.target.value)}
+                        placeholder={dict.workflows.customFocusPh}
                         disabled={isRunning}
                       />
+                    )}
+                  </div>
+
+                  {vaultDocs.length > 0 && (
+                    <div>
+                      <label className="workflow-input-label">{dict.workflows.vaultDoc}</label>
+                      <select
+                        className="workflow-select"
+                        value={selectedDocId}
+                        onChange={(e) => {
+                          setSelectedDocId(e.target.value);
+                          setRunnerError(null);
+                        }}
+                        disabled={isRunning}
+                      >
+                        <option value="">{dict.workflows.vaultDocNone}</option>
+                        {vaultDocs.map((doc) => (
+                          <option key={doc.id} value={doc.id}>
+                            {doc.filename}{doc.project_name ? ` (${doc.project_name})` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                      <label className="workflow-input-label" style={{ marginBottom: 0 }}>{dict.workflows.matterContext}</label>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        {runnerSampleContext && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setRunnerContext(runnerSampleContext);
+                              setRunnerError(null);
+                            }}
+                            disabled={isRunning}
+                          >
+                            {dict.workflows.loadSample}
+                          </button>
+                        )}
+                        {runnerContext && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => setRunnerContext("")}
+                            disabled={isRunning}
+                          >
+                            {dict.workflows.clearInput}
+                          </button>
+                        )}
+                        <SpeechMicButton
+                          size="sm"
+                          isListening={isListening}
+                          isTranscribing={isTranscribing}
+                          onClick={toggleListening}
+                          disabled={isRunning}
+                        />
+                      </div>
                     </div>
                     <div className="workflow-input-desc">
-                      {dict.workflows.matterDesc}
+                      {dict.workflows.matterDescNew}
                     </div>
                     {(isListening || isTranscribing || speechError) && (
                       <div
@@ -836,7 +1101,10 @@ export default function Workflows() {
                     <textarea
                       className="workflow-textarea"
                       value={runnerContext}
-                      onChange={(e) => setRunnerContext(e.target.value)}
+                      onChange={(e) => {
+                        setRunnerContext(e.target.value);
+                        if (runnerError) setRunnerError(null);
+                      }}
                       disabled={isRunning}
                       placeholder={dict.workflows.matterPh}
                     />
@@ -859,20 +1127,32 @@ export default function Workflows() {
               {/* Output Display */}
               {activeRunResult && (
                 <div>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                    <div>
-                      <span className="badge badge-green" style={{ marginRight: 8 }}>{dict.workflows.execComplete}</span>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span className="badge badge-green">{dict.workflows.execComplete}</span>
+                      {activeRunResult.collected_values?.document_name && (
+                        <span className="badge" style={{ background: "rgba(60, 42, 30, 0.08)", color: "var(--accent)" }}>
+                          {activeRunResult.collected_values.document_name}
+                        </span>
+                      )}
                       <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
                         {new Date(activeRunResult.created_at).toLocaleTimeString()}
                       </span>
                     </div>
 
-                    <div style={{ display: "flex", gap: 8 }}>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button
                         className="btn btn-sm"
                         onClick={() => copyToClipboard(activeRunResult.collected_values?.final_output || "")}
                       >
                         {copied ? dict.workflows.copied : dict.workflows.copyOutput}
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={handleExportPdf}
+                        disabled={exportingPdf}
+                      >
+                        {exportingPdf ? "…" : dict.workflows.exportPdf}
                       </button>
                       <button
                         className="btn btn-sm btn-primary"
@@ -893,7 +1173,9 @@ export default function Workflows() {
             {/* Modal Footer */}
             <div className="workflow-modal-footer">
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                {dict.workflows.modelLabel} <strong>openai/gpt-oss-120b</strong> {dict.workflows.viaGroq}
+                {dict.workflows.modelLabel}{" "}
+                <strong>{activeRunResult?.collected_values?.model_used || activeModel || "Groq"}</strong>{" "}
+                {dict.workflows.viaGroq}
               </span>
 
               {!activeRunResult && (

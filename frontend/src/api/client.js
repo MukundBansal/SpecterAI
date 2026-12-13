@@ -311,9 +311,12 @@ export const chatApi = {
 // ---------- Workflows API ----------
 
 export const workflowsApi = {
+  listTemplates: () => apiGet("/api/workflows/templates"),
   list: () => apiGet("/api/workflows/"),
-  create: (name, category = null, description = null) =>
-    apiPost("/api/workflows/", { name, category, description }),
+  create: (nameOrPayload, category = null, description = null) =>
+    typeof nameOrPayload === "object" && nameOrPayload !== null
+      ? apiPost("/api/workflows/", nameOrPayload)
+      : apiPost("/api/workflows/", { name: nameOrPayload, category, description }),
   get: (id) => apiGet(`/api/workflows/${id}`),
   delete: (id) => apiDelete(`/api/workflows/${id}`),
   addStep: (workflowId, step) =>
@@ -325,6 +328,7 @@ export const workflowsApi = {
   listRuns: () => apiGet("/api/workflows/runs"),
   listWorkflowRuns: (workflowId) => apiGet(`/api/workflows/${workflowId}/runs`),
   getRun: (id) => apiGet(`/api/workflows/runs/${id}`),
+  deleteRun: (id) => apiDelete(`/api/workflows/runs/${id}`),
 };
 
 // ---------- Contract Intelligence API ----------

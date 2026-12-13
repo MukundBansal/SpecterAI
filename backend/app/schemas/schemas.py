@@ -194,6 +194,9 @@ class WorkflowCreate(BaseModel):
     name: str
     category: Optional[str] = None
     description: Optional[str] = None
+    focus_options: Optional[list[str]] = None
+    prompt_template: Optional[str] = None
+    step_labels: Optional[list[str]] = None
 
 
 class WorkflowOut(BaseModel):
@@ -203,6 +206,8 @@ class WorkflowOut(BaseModel):
     description: Optional[str] = None
     owner_id: str
     created_at: datetime
+    step_labels: Optional[list[str]] = None
+    focus_options: Optional[list[str]] = None
 
     class Config:
         from_attributes = True

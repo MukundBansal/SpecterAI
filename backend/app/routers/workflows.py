@@ -3,14 +3,15 @@ Workflows router — manage workflows, steps, and runs with full LLM execution.
 MongoDB-backed (replaces SQLAlchemy).
 """
 import logging
-from typing import Any
+from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pymongo.database import Database
 
 from app.core.auth import get_current_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.models.models import (
-    USAGE_EVENTS, WORKFLOWS, WORKFLOW_RUNS, WORKFLOW_STEPS,
+    DOCUMENTS, PROJECTS, USAGE_EVENTS, WORKFLOWS, WORKFLOW_RUNS, WORKFLOW_STEPS,
     WorkflowStepType,
     new_usage_event, new_workflow, new_workflow_run, new_workflow_step, to_schema,
 )
@@ -348,7 +349,141 @@ TEMPLATE_STEPS: dict[str, list[dict[str, Any]]] = {
 }
 
 
-def ensure_workflow_steps(workflow: dict, db: Database) -> list[dict]:
+TEMPLATE_METADATA: dict[str, dict[str, str]] = {
+    "Contract Review": {
+        "category": "contracts",
+        "badge": "Contracts",
+        "description": "Analyze contracts clause-by-clause against your playbook. Flags risks, missing terms, and non-standard language under Indian law.",
+    },
+    "Due Diligence Checklist": {
+        "category": "due_diligence",
+        "badge": "M&A Diligence",
+        "description": "Systematically review all data room documents against a configurable due diligence matrix under Companies Act 2013.",
+    },
+    "Compliance Audit": {
+        "category": "compliance",
+        "badge": "Regulatory",
+        "description": "Scan organizational documents against SEBI, RBI, MCA, and DPDP Act 2023 regulatory requirements.",
+    },
+    "Legal Research": {
+        "category": "research",
+        "badge": "Research",
+        "description": "Multi-step research across Indian statute corpus and judicial precedents with cited doctrines.",
+    },
+    "Draft Generation": {
+        "category": "drafting",
+        "badge": "Drafting",
+        "description": "Generate professional, ready-to-execute legal documents tailored to Indian jurisdiction and dispute resolution.",
+    },
+    "Clause Comparison": {
+        "category": "contracts",
+        "badge": "Comparison",
+        "description": "Compare contract clauses side-by-side, analyzing leverage, legal exposure, and compromise fallbacks.",
+    },
+}
+
+
+def _extract_step_summary(steps: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """Derive human-readable pipeline labels and selection options from concrete steps."""
+    step_labels: list[str] = []
+    focus_options: list[str] = []
+    for step in steps:
+        label = step.get("collects_label") or (step.get("config") or {}).get("title") or step.get("type", "").title()
+        if label:
+            step_labels.append(str(label))
+        if step.get("type") == "selection" and not focus_options:
+            raw_opts = (step.get("config") or {}).get("options") or []
+            for opt in raw_opts:
+                if isinstance(opt, dict):
+                    val = opt.get("label") or opt.get("value")
+                    if val:
+                        focus_options.append(str(val))
+                elif isinstance(opt, str) and opt.strip():
+                    focus_options.append(opt.strip())
+    return step_labels, focus_options
+
+
+def _build_custom_steps(
+    name: str,
+    category: Optional[str] = None,
+    description: Optional[str] = None,
+    focus_options: Optional[list[str]] = None,
+    prompt_template: Optional[str] = None,
+    step_labels: Optional[list[str]] = None,
+) -> list[dict[str, Any]]:
+    """Build a 3-stage pipeline definition for a user-defined workflow."""
+    clean_opts = [o.strip() for o in (focus_options or []) if o and o.strip()]
+    if not clean_opts:
+        clean_opts = [
+            f"{name} — Standard Indian Law Review",
+            "Risk & Statutory Compliance Check",
+            "Executive Action & Redline Recommendations",
+        ]
+
+    clean_labels = [s.strip() for s in (step_labels or []) if s and s.strip()]
+    label_1 = clean_labels[0] if len(clean_labels) > 0 else "Focus & Scope"
+    label_2 = clean_labels[1] if len(clean_labels) > 1 else "AI Legal Analysis"
+    label_3 = clean_labels[2] if len(clean_labels) > 2 else "Executive Report"
+
+    custom_prompt = (prompt_template or "").strip()
+    if custom_prompt:
+        if "{matter_input}" not in custom_prompt:
+            custom_prompt += "\n\nMatter Context / Document Text:\n{matter_input}"
+        if "{focus}" not in custom_prompt:
+            custom_prompt = "Focus Area: {focus}\n\n" + custom_prompt
+    else:
+        desc_line = f"Objective: {description}\n" if description else ""
+        cat_line = f"Practice Category: {category}\n" if category else ""
+        custom_prompt = (
+            f"You are SpecterAI's Senior Legal Counsel running the '{name}' workflow.\n"
+            f"{cat_line}{desc_line}"
+            "Focus Area: {focus}\n\n"
+            "Matter Context / Document Text:\n{matter_input}\n\n"
+            "Deliver a structured, thorough legal analysis under applicable Indian statutes and judicial precedents, "
+            "including key findings, risk ratings, statutory citations, and actionable next steps."
+        )
+
+    return [
+        {
+            "type": WorkflowStepType.selection,
+            "order_index": 0,
+            "collects_label": label_1,
+            "config": {
+                "title": f"Select {label_1}",
+                "description": description or f"Choose the focus criteria for {name}.",
+                "options": [{"label": opt, "value": opt} for opt in clean_opts],
+                "default": clean_opts[0],
+            },
+        },
+        {
+            "type": WorkflowStepType.prompt,
+            "order_index": 1,
+            "collects_label": label_2,
+            "config": {
+                "title": f"{name} — {label_2}",
+                "description": description or "AI-powered statutory & matter analysis.",
+                "default_context": "",
+                "prompt_template": custom_prompt,
+            },
+        },
+        {
+            "type": WorkflowStepType.response,
+            "order_index": 2,
+            "collects_label": label_3,
+            "config": {
+                "title": label_3,
+                "description": "Structured legal report formatted for review.",
+                "format": "markdown",
+            },
+        },
+    ]
+
+
+def ensure_workflow_steps(
+    workflow: dict,
+    db: Database,
+    custom_spec: Optional[dict[str, Any]] = None,
+) -> list[dict]:
     """Ensure a workflow has its concrete pipeline steps populated."""
     wf_id = workflow.get("id") or workflow.get("_id")
     raw_steps = list(
@@ -359,16 +494,26 @@ def ensure_workflow_steps(workflow: dict, db: Database) -> list[dict]:
     if raw_steps:
         return [to_schema(s) for s in raw_steps]
 
-    template_name = workflow.get("name")
-    template_def = TEMPLATE_STEPS.get(template_name)
-    if not template_def:
-        for key, val in TEMPLATE_STEPS.items():
-            if key.lower() == (template_name or "").lower():
-                template_def = val
-                break
+    template_def = None
+    if not custom_spec:
+        template_name = workflow.get("name")
+        template_def = TEMPLATE_STEPS.get(template_name)
+        if not template_def:
+            for key, val in TEMPLATE_STEPS.items():
+                if key.lower() == (template_name or "").lower():
+                    template_def = val
+                    break
 
     if not template_def:
-        template_def = TEMPLATE_STEPS["Contract Review"]
+        spec = custom_spec or {}
+        template_def = _build_custom_steps(
+            name=workflow.get("name") or "Custom Workflow",
+            category=workflow.get("category"),
+            description=workflow.get("description"),
+            focus_options=spec.get("focus_options"),
+            prompt_template=spec.get("prompt_template"),
+            step_labels=spec.get("step_labels"),
+        )
 
     created_steps = []
     for s in template_def:
@@ -386,7 +531,34 @@ def ensure_workflow_steps(workflow: dict, db: Database) -> list[dict]:
     return created_steps
 
 
-# ---------- Workflows CRUD ----------
+# ---------- Templates & Workflows CRUD ----------
+
+@router.get("/templates")
+def list_templates(current_user: dict = Depends(get_current_user)):
+    """Return built-in workflow templates and active AI model metadata."""
+    templates = []
+    for name, steps in TEMPLATE_STEPS.items():
+        meta = TEMPLATE_METADATA.get(name, {})
+        step_labels, focus_options = _extract_step_summary(steps)
+        prompt_cfg = next(
+            (s.get("config") or {} for s in steps if s.get("type") == WorkflowStepType.prompt),
+            {},
+        )
+        templates.append({
+            "name": name,
+            "category": meta.get("category", "general"),
+            "badge": meta.get("badge", "Pipeline"),
+            "description": meta.get("description", ""),
+            "step_labels": step_labels,
+            "focus_options": focus_options,
+            "sample_context": prompt_cfg.get("default_context", ""),
+        })
+    return {
+        "active_model": settings.groq_model if settings.has_groq else "mock",
+        "llm_configured": settings.has_groq,
+        "templates": templates,
+    }
+
 
 @router.get("/", response_model=list[WorkflowOut])
 def list_workflows(
@@ -400,7 +572,10 @@ def list_workflows(
     result = []
     for w in workflows:
         ws = to_schema(w)
-        ensure_workflow_steps(ws, db)
+        steps = ensure_workflow_steps(ws, db)
+        step_labels, focus_options = _extract_step_summary(steps)
+        ws["step_labels"] = step_labels
+        ws["focus_options"] = focus_options
         result.append(WorkflowOut(**ws))
     return result
 
@@ -411,16 +586,26 @@ def create_workflow(
     current_user: dict = Depends(get_current_user),
     db: Database = Depends(get_db),
 ):
-    """Create a new workflow and automatically seed its pipeline steps."""
+    """Create a new workflow (from a template or custom configuration) and seed its steps."""
     wf = new_workflow(
-        name=body.name,
+        name=body.name.strip(),
         owner_id=current_user["id"],
         category=body.category,
         description=body.description,
     )
     db[WORKFLOWS].insert_one(wf)
     ws = to_schema(wf)
-    ensure_workflow_steps(ws, db)
+    custom_spec = None
+    if body.focus_options or body.prompt_template or body.step_labels:
+        custom_spec = {
+            "focus_options": body.focus_options,
+            "prompt_template": body.prompt_template,
+            "step_labels": body.step_labels,
+        }
+    steps = ensure_workflow_steps(ws, db, custom_spec=custom_spec)
+    step_labels, focus_options = _extract_step_summary(steps)
+    ws["step_labels"] = step_labels
+    ws["focus_options"] = focus_options
     return WorkflowOut(**ws)
 
 
@@ -450,6 +635,22 @@ def get_run(
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
     return WorkflowRunOut(**to_schema(run))
+
+
+@router.delete("/runs/{run_id}", status_code=204)
+def delete_run(
+    run_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Database = Depends(get_db),
+):
+    """Delete a specific workflow run owned by the current user."""
+    run = db[WORKFLOW_RUNS].find_one({
+        "_id": run_id,
+        "user_id": current_user["id"],
+    })
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+    db[WORKFLOW_RUNS].delete_one({"_id": run_id})
 
 
 @router.get("/{workflow_id}", response_model=WorkflowDetail)
@@ -548,15 +749,35 @@ def start_run(
     db: Database = Depends(get_db),
 ):
     """
-    Start and execute a workflow run using AI agents and steps.
+    Start and execute a workflow run using AI agents, optional Vault documents, and steps.
     """
-    wf = db[WORKFLOWS].find_one({"_id": body.workflow_id})
+    wf = db[WORKFLOWS].find_one({
+        "_id": body.workflow_id,
+        "owner_id": current_user["id"],
+    })
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
 
     ws = to_schema(wf)
     steps = ensure_workflow_steps(ws, db)
-    user_inputs = body.inputs or {}
+    user_inputs = dict(body.inputs or {})
+
+    # Optional Vault document grounding
+    attached_doc_id = user_inputs.get("document_id")
+    attached_doc_name = None
+    attached_doc_text = ""
+    if attached_doc_id:
+        doc = db[DOCUMENTS].find_one({"_id": attached_doc_id})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Vault document not found")
+        proj = db[PROJECTS].find_one({
+            "_id": doc["project_id"],
+            "workspace_id": current_user["workspace_id"],
+        })
+        if not proj:
+            raise HTTPException(status_code=404, detail="Vault document not found")
+        attached_doc_name = doc.get("filename") or "Vault Document"
+        attached_doc_text = (doc.get("extracted_text") or "").strip()[:24000]
 
     first_step = steps[0] if steps else None
     first_step_id = (first_step.get("id") or first_step.get("_id")) if first_step else None
@@ -573,6 +794,7 @@ def start_run(
     step_results = []
     accumulated_context: dict[str, Any] = dict(user_inputs)
     final_output = ""
+    active_model = settings.groq_model if settings.has_groq else "mock"
 
     for step in steps:
         step_config = step.get("config") or {}
@@ -597,20 +819,34 @@ def start_run(
             })
 
         elif step_type == "prompt":
-            focus_val = accumulated_context.get("focus", "General Indian Corporate Law")
-            matter_input = (
+            focus_val = str(accumulated_context.get("focus") or "General Indian Corporate Law")
+            raw_matter = (
                 user_inputs.get("matter_input")
                 or user_inputs.get("text")
-                or step_config.get("default_context", "")
-            )
+                or ""
+            ).strip()
+
+            if attached_doc_text and raw_matter:
+                matter_input = (
+                    f"Additional Instructions / Matter Notes:\n{raw_matter}\n\n"
+                    f"Attached Vault Document ({attached_doc_name}):\n{attached_doc_text}"
+                )
+            elif attached_doc_text:
+                matter_input = f"Attached Vault Document ({attached_doc_name}):\n{attached_doc_text}"
+            elif raw_matter:
+                matter_input = raw_matter
+            else:
+                matter_input = step_config.get("default_context", "")
+
             accumulated_context["matter_input"] = matter_input
 
             prompt_tmpl = step_config.get("prompt_template") or (
                 "Review the following matter context regarding '{focus}':\n\n{matter_input}"
             )
-            formatted_prompt = prompt_tmpl.format(
-                focus=focus_val,
-                matter_input=matter_input,
+            formatted_prompt = (
+                prompt_tmpl
+                .replace("{focus}", focus_val)
+                .replace("{matter_input}", matter_input)
             )
 
             try:
@@ -668,6 +904,9 @@ def start_run(
         "steps": step_results,
         "final_output": final_output,
         "workflow_name": ws["name"],
+        "model_used": active_model,
+        "document_id": attached_doc_id,
+        "document_name": attached_doc_name,
     }
     last_step = steps[-1] if steps else None
     last_step_id = (last_step.get("id") or last_step.get("_id")) if last_step else None
