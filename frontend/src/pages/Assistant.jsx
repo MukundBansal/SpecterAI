@@ -1208,6 +1208,8 @@ export default function Assistant() {
           )}
           {messages.map((msg) => (
             <div key={msg.id} className={`message message-${msg.role}`}>
+              {renderMessageContent(msg)}
+
               {msg.role === "assistant" && msg.output_format === "pdf" && (
                 <div
                   style={{
@@ -1216,7 +1218,8 @@ export default function Assistant() {
                     justifyContent: "space-between",
                     gap: 12,
                     padding: "10px 14px",
-                    marginBottom: 12,
+                    marginTop: 14,
+                    marginBottom: 4,
                     borderRadius: 10,
                     background: "rgba(60, 42, 30, 0.05)",
                     border: "1px solid rgba(60, 42, 30, 0.16)",
@@ -1252,8 +1255,6 @@ export default function Assistant() {
                   </div>
                 </div>
               )}
-
-              {renderMessageContent(msg)}
 
               {/* Message action buttons */}
               {msg.role === "assistant" && (
