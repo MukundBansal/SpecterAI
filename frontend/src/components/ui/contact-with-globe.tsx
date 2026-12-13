@@ -4,8 +4,9 @@ import * as React from "react";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
-import { ArrowRight, Mail, Phone, Headphones, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Mail, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { contactApi } from "@/api/client";
 import { useLanguage } from "../../context/LanguageContext";
 import * as SeparatorPrimitive from "@radix-ui/react-separator";
 import * as d3 from "d3";
@@ -22,18 +23,18 @@ const smoothEase = [0.25, 0.1, 0.25, 1] as const;
 const CONTACT_LINKS = [
   {
     icon: Mail,
-    label: "hello@specterai.co",
-    href: "mailto:hello@specterai.co",
+    label: "kavya8543.beaift24@chitkara.edu.in",
+    href: "mailto:kavya8543.beaift24@chitkara.edu.in",
   },
   {
-    icon: Phone,
-    label: "+91 (80) 4123-8900",
-    href: "tel:+918041238900",
+    icon: Mail,
+    label: "madhav8549.beaift24@chitkara.edu.in",
+    href: "mailto:madhav8549.beaift24@chitkara.edu.in",
   },
   {
-    icon: Headphones,
-    label: "support@specterai.co",
-    href: "mailto:support@specterai.co",
+    icon: Mail,
+    label: "mukund8605.beaift24@chitkara.edu.in",
+    href: "mailto:mukund8605.beaift24@chitkara.edu.in",
   },
 ];
 
@@ -709,13 +710,31 @@ export default function ContactWithGlobe({
     message: "",
   });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!formState.fullName.trim() || !formState.email.trim() || !formState.message.trim()) {
+    if (!formState.fullName.trim() || !formState.email.trim() || !formState.message.trim() || submitting) {
       return;
     }
-    setSubmitted(true);
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await contactApi.submit({
+        fullName: formState.fullName.trim(),
+        company: formState.company.trim(),
+        email: formState.email.trim(),
+        message: formState.message.trim(),
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to save your message. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -854,8 +873,8 @@ export default function ContactWithGlobe({
                   {dict.contact.receivedMiddle}{" "}
                   <span className="font-medium text-[#1c1917]">{formState.email}</span>{" "}
                   {dict.contact.receivedSuffix}{" "}
-                  <a href="mailto:hello@specterai.co" className="underline text-[#3c2a1e]">
-                    hello@specterai.co
+                  <a href="mailto:mukundbansal029@gmail.com" className="underline text-[#3c2a1e]">
+                    mukundbansal029@gmail.com
                   </a>.
                 </p>
                 <Button
@@ -935,11 +954,18 @@ export default function ContactWithGlobe({
                   />
                 </div>
 
+                {submitError && (
+                  <p className="text-xs font-medium text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2">
+                    {submitError}
+                  </p>
+                )}
+
                 <Button
                   type="submit"
-                  className="w-fit h-11 px-8 rounded-full font-semibold text-xs uppercase tracking-widest bg-[#3c2a1e] hover:bg-[#2a1c14] text-[#faf7f2] group"
+                  disabled={submitting}
+                  className="w-fit h-11 px-8 rounded-full font-semibold text-xs uppercase tracking-widest bg-[#3c2a1e] hover:bg-[#2a1c14] disabled:opacity-60 text-[#faf7f2] group"
                 >
-                  {dict.contact.submit}
+                  {submitting ? "Sending..." : dict.contact.submit}
                   <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </Button>
               </>

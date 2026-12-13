@@ -28,5 +28,11 @@ services:
         value: 1440
       - key: FIREBASE_PROJECT_ID
         value: specterai-f26a6
+      - key: CONTACT_NOTIFY_EMAIL
+        value: mukundbansal029@gmail.com
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
       - key: CORS_ORIGINS
         sync: false

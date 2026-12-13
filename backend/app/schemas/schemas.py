@@ -414,5 +414,28 @@ class SettingsOut(BaseModel):
     workspace: WorkspaceOut
 
 
+# ---------- Contact ----------
+
+class ContactMessageCreate(BaseModel):
+    full_name: str = Field(..., min_length=1, max_length=120)
+    company: Optional[str] = Field(default="", max_length=120)
+    email: EmailStr
+    message: str = Field(..., min_length=1, max_length=5000)
+
+
+class ContactMessageOut(BaseModel):
+    id: str
+    full_name: str
+    company: Optional[str] = ""
+    email: str
+    message: str
+    user_id: Optional[str] = None
+    notified_email: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 # Rebuild forward refs
 TokenResponse.model_rebuild()

@@ -62,6 +62,7 @@ WORKFLOW_STEPS = "workflow_steps"
 WORKFLOW_RUNS = "workflow_runs"
 USAGE_EVENTS = "usage_events"
 INDIAN_LAW_CORPUS = "indian_law_corpus"
+CONTACT_MESSAGES = "contact_messages"
 
 
 # ---------- Document constructors ----------
@@ -280,6 +281,26 @@ def new_usage_event(workspace_id: str, user_id: str, event_type: str,
         "event_type": event_type,
         "related_entity_type": related_entity_type,
         "related_entity_id": related_entity_id,
+        "created_at": datetime.utcnow(),
+    }
+
+
+def new_contact_message(
+    full_name: str,
+    email: str,
+    message: str,
+    company: Optional[str] = None,
+    user_id: Optional[str] = None,
+    notified_email: Optional[str] = "mukundbansal029@gmail.com",
+) -> dict:
+    return {
+        "_id": gen_uuid(),
+        "full_name": full_name,
+        "company": company or "",
+        "email": email,
+        "message": message,
+        "user_id": user_id,
+        "notified_email": notified_email,
         "created_at": datetime.utcnow(),
     }
 

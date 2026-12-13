@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     # Firebase (optional — set FIREBASE_PROJECT_ID to enable Google Sign-In verification)
     firebase_project_id: str = ""
 
+    # Email notifications for Contact form (SMTP / Gmail App Password or Resend API)
+    contact_notify_email: str = "mukundbansal029@gmail.com"
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    resend_api_key: str = ""
+
     # App
     env: str = "development"
     cors_origins: str = "http://localhost:5173"

@@ -390,3 +390,16 @@ export const settingsApi = {
   updateProfile: (data) => apiPatch("/api/settings/profile", data),
   updateWorkspace: (name) => apiPatch(`/api/settings/workspace?name=${encodeURIComponent(name)}`, {}),
 };
+
+// ---------- Contact API ----------
+
+export const contactApi = {
+  submit: ({ fullName, company = "", email, message }) =>
+    apiPost("/api/contact/", {
+      full_name: fullName,
+      company,
+      email,
+      message,
+    }),
+  list: (limit = 50) => apiGet(`/api/contact/?limit=${limit}`),
+};

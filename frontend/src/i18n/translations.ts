@@ -436,7 +436,7 @@ export const translations = {
       googleNotice:
         "Google sign-in is not configured yet. Please continue with email and password.",
       forgotNotice:
-        "Need to reset your password? Reach out to support@specterai.co for assistance.",
+        "Need to reset your password? Reach out to mukund8605.beaift24@chitkara.edu.in for assistance.",
       contactSupport: "Contact support",
       fullNamePh: "Full name",
       workspacePh: "Workspace name",
@@ -1240,7 +1240,7 @@ export const translations = {
       googleNotice:
         "Google साइन-इन अभी सक्षम नहीं है। कृपया ईमेल और पासवर्ड से जारी रखें।",
       forgotNotice:
-        "पासवर्ड रीसेट करने के लिए सहायता हेतु support@specterai.co पर संपर्क करें।",
+        "पासवर्ड रीसेट करने के लिए सहायता हेतु mukund8605.beaift24@chitkara.edu.in पर संपर्क करें।",
       contactSupport: "सहायता से संपर्क करें",
       fullNamePh: "पूरा नाम",
       workspacePh: "वर्कस्पेस का नाम",

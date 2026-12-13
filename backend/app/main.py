@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.routers import (
     auth,
     chat,
+    contact,
     contracts,
     dashboard,
     knowledge,
@@ -112,3 +113,4 @@ app.include_router(contracts.router, prefix="/api/contracts", tags=["contracts"]
 app.include_router(review_tables.router, prefix="/api/review-tables", tags=["review-tables"])
 app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])
 app.include_router(settings_router.router, prefix="/api/settings", tags=["settings"])
+app.include_router(contact.router, prefix="/api/contact", tags=["contact"])

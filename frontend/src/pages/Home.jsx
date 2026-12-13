@@ -287,7 +287,7 @@ export default function Home() {
             </span>
             <span className="contact-talk">{dict.home.letsTalk}</span>
           </div>
-          <a href="mailto:hello@specterai.co" className="contact-email">hello@specterai.co</a>
+          <a href="mailto:mukund8605.beaift24@chitkara.edu.in" className="contact-email">mukund8605.beaift24@chitkara.edu.in</a>
         </div>
       </section>
 
