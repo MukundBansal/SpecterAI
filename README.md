@@ -2,12 +2,23 @@
 
 [![Live App](https://img.shields.io/badge/Live%20App-specter--ai.vercel.app-3c2a1e?style=for-the-badge)](https://specter--ai.vercel.app)
 [![Backend API](https://img.shields.io/badge/API-specterai--api.onrender.com-1f6feb?style=for-the-badge)](https://specterai-api.onrender.com/health)
+[![PPT Presentation](https://img.shields.io/badge/PPT-Presentation%20(.pdf)-d24726?style=for-the-badge&logo=adobeacrobatreader&logoColor=white)](https://github.com/MukundBansal/SpecterAI/blob/main/SpecterAi_PPT.pdf)
+[![Project Report](https://img.shields.io/badge/Report-Project%20Report%20(.pdf)-2b579a?style=for-the-badge&logo=adobeacrobatreader&logoColor=white)](https://github.com/MukundBansal/SpecterAI/blob/main/SpecterAi_Report.pdf)
 [![CI](https://github.com/MukundBansal/SpecterAI/actions/workflows/ci.yml/badge.svg)](https://github.com/MukundBansal/SpecterAI/actions/workflows/ci.yml)
 
 **SpecterAI** is an AI-powered legal intelligence and compliance workspace tailored for Indian startups, MSMEs, and legal counsel — combining RAG-grounded Indian statutory research, contract playbook audits, matter vaults, compliance tracking, bilingual (English + Hindi) dictation, and formatted legal PDF generation.
 
 **Live Website:** [https://specter--ai.vercel.app](https://specter--ai.vercel.app)  
 **API Health Check:** [https://specterai-api.onrender.com/health](https://specterai-api.onrender.com/health)
+
+---
+
+## Project PPT & Report (For Review / Evaluation)
+
+| Document | File | Quick Access |
+|---|---|---|
+| **Project Presentation (PPT)** | `SpecterAi_PPT.pdf` | [View PDF on GitHub](https://github.com/MukundBansal/SpecterAI/blob/main/SpecterAi_PPT.pdf) · [Direct Download](https://github.com/MukundBansal/SpecterAI/raw/main/SpecterAi_PPT.pdf) |
+| **Project Report (PDF)** | `SpecterAi_Report.pdf` | [View PDF on GitHub](https://github.com/MukundBansal/SpecterAI/blob/main/SpecterAi_Report.pdf) · [Direct Download](https://github.com/MukundBansal/SpecterAI/raw/main/SpecterAi_Report.pdf) |
 
 ---
 
@@ -90,7 +101,9 @@ npm --prefix frontend run build
 ## Repository Structure
 
 ```text
-├── .github/workflows/ci.yml   # Automated backend tests + frontend TypeScript/Vite CI
+├── .github/workflows/ci.yml        # Automated backend tests + frontend TypeScript/Vite CI
+├── SpecterAi_PPT.pdf               # Project Presentation (PPT PDF)
+├── SpecterAi_Report.pdf            # Full Project Report (PDF)
 ├── backend/
 │   ├── app/
 │   │   ├── assets/fonts/      # Bundled Kohinoor.ttc for English + Hindi PDF export
