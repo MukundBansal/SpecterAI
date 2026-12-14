@@ -265,7 +265,7 @@ export default function Assistant() {
           ];
         });
       } else {
-        setError(err.message || "Failed to send message");
+        setError(err.message || dict.assistant.failedSend);
       }
     } finally {
       setSending(false);
@@ -421,7 +421,7 @@ export default function Assistant() {
         prev ? { ...prev, url, blob, filename, loading: false, error: null } : null,
       );
     } catch (err) {
-      const msgText = err instanceof Error ? err.message : "Failed to open PDF";
+      const msgText = err instanceof Error ? err.message : dict.assistant.failedOpenPdf;
       setPdfPreview((prev) =>
         prev ? { ...prev, loading: false, error: msgText } : null,
       );
@@ -487,7 +487,7 @@ export default function Assistant() {
         triggerBlobDownload(blob, filename);
       }
     } catch (err) {
-      const msgText = err instanceof Error ? err.message : "Failed to update PDF";
+      const msgText = err instanceof Error ? err.message : dict.assistant.failedUpdatePdf;
       setPdfPreview((prev) =>
         prev ? { ...prev, loading: false, error: msgText } : null,
       );
@@ -506,7 +506,7 @@ export default function Assistant() {
       triggerBlobDownload(blob, filename);
     } catch (err) {
       const msgText = err instanceof Error ? err.message : "";
-      setError(msgText || "Failed to export PDF");
+      setError(msgText || dict.assistant.failedExportPdf);
     } finally {
       setDownloadingPdfId(null);
     }
@@ -1354,7 +1354,7 @@ export default function Assistant() {
                   <button
                     type="button"
                     className="chat-vault-remove"
-                    title="Remove linked scope"
+                    title={dict.assistant.removeLinkedScope}
                     onClick={(e) => {
                       e.stopPropagation();
                       setLinkedVault(null);

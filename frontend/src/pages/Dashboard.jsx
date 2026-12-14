@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { InkOrbitFeatures } from "@/components/ui/ink-orbit-features";
 
-function buildDailySeries(events, predicate) {
+function buildDailySeries(events, predicate, todayLabel = "Today", locale = undefined) {
   const days = [];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -16,8 +16,8 @@ function buildDailySeries(events, predicate) {
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const label =
       offset === 0
-        ? "Today"
-        : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        ? todayLabel
+        : d.toLocaleDateString(locale, { month: "short", day: "numeric" });
     days.push({ key, label, count: 0 });
   }
 
@@ -39,7 +39,8 @@ function buildDailySeries(events, predicate) {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { dict } = useLanguage();
+  const { lang, dict } = useLanguage();
+  const dateLocale = lang === "hi" ? "hi-IN" : undefined;
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [events, setEvents] = useState([]);
@@ -62,16 +63,18 @@ export default function Dashboard() {
   }, []);
 
   const querySeries = useMemo(
-    () => buildDailySeries(events, (ev) => ev.event_type === "query_run"),
-    [events],
+    () => buildDailySeries(events, (ev) => ev.event_type === "query_run", dict.dashboard.todayLabel, dateLocale),
+    [events, dict.dashboard.todayLabel, dateLocale],
   );
   const docSeries = useMemo(
     () =>
       buildDailySeries(
         events,
         (ev) => ev.event_type === "document_processed",
+        dict.dashboard.todayLabel,
+        dateLocale,
       ),
-    [events],
+    [events, dict.dashboard.todayLabel, dateLocale],
   );
   const automationSeries = useMemo(
     () =>
@@ -80,8 +83,10 @@ export default function Dashboard() {
         (ev) =>
           ev.event_type === "workflow_run" ||
           ev.event_type === "playbook_run",
+        dict.dashboard.todayLabel,
+        dateLocale,
       ),
-    [events],
+    [events, dict.dashboard.todayLabel, dateLocale],
   );
 
   const titleText = user?.workspace_id
@@ -122,87 +127,86 @@ export default function Dashboard() {
               tag=""
               title=""
               reportCount={totalQueries + totalAutomations}
+              flowNodes={dict.dashboard.flowNodes}
+              syncHubLabel={dict.dashboard.syncHubBadge}
+              verifiedLabel={dict.dashboard.verifiedBadge}
+              memoPrefix={dict.dashboard.memoPrefix}
+              windowPrefix={dict.dashboard.windowPrefix}
               collaboration={{
-                title: "Unified Matter Pipeline",
-                description:
-                  "Vault contracts, Indian statutes, Assistant Q&A, Contract Playbooks, and Compliance deadlines flow through SpecterAI in real time.",
+                title: dict.dashboard.unifiedPipelineTitle,
+                description: dict.dashboard.unifiedPipelineDesc,
               }}
               reports={{
-                title: "Auto-Generated Legal Memos",
-                description:
-                  "Every statutory search, workflow step, and clause risk audit compiles into structured legal memos and downloadable PDFs.",
+                title: dict.dashboard.autoMemosTitle,
+                description: dict.dashboard.autoMemosDesc,
               }}
               integrations={{
-                title: "Synced Workspace Stack",
-                description:
-                  "Live connection status across your matter Vault, MongoDB Atlas, Groq AI inference, and Firebase Auth.",
+                title: dict.dashboard.syncedStackTitle,
+                description: dict.dashboard.syncedStackDesc,
                 items: [
                   {
                     label: "Vault",
-                    status: `${totalDocs} docs indexed`,
+                    status: `${totalDocs} ${dict.dashboard.docsIndexedSuffix}`,
                     active: true,
                   },
                   {
                     label: "MongoDB",
                     status:
                       health?.database === "mongodb"
-                        ? "Atlas synced"
-                        : "Connected",
+                        ? dict.dashboard.atlasSynced
+                        : dict.dashboard.connected,
                     active: health ? health.database === "mongodb" : true,
                   },
                   {
                     label: "Groq AI",
                     status: health?.llm
-                      ? "Llama inference live"
+                      ? dict.dashboard.llamaLive
                       : health
-                        ? "Fallback mode"
-                        : "Checking",
+                        ? dict.dashboard.fallbackMode
+                        : dict.dashboard.checking,
                     active: health ? Boolean(health.llm) : true,
                   },
                   {
                     label: "Firebase",
                     status: health?.firebase
-                      ? "OAuth & sessions live"
-                      : "Local JWT auth",
+                      ? dict.dashboard.oauthLive
+                      : dict.dashboard.localJwt,
                     active: health ? Boolean(health.firebase) : true,
                   },
                 ],
               }}
               insights={{
-                title: "AI Legal Queries",
-                description:
-                  "Scrub the 7-day window to inspect queries processed against Indian statutes and matter vaults.",
+                title: dict.dashboard.aiQueriesTitle,
+                description: dict.dashboard.aiQueriesDesc,
                 metricLabel: dict.dashboard.totalQueries,
                 metricValue: totalQueries,
                 values: querySeries.values,
                 labels: querySeries.labels,
                 forecastFrom: 5,
-                unit: "queries",
+                unit: dict.dashboard.queriesUnit,
               }}
               extraCharts={[
                 {
                   id: "docs",
-                  title: "Vault Documents",
-                  description:
-                    "Daily document ingestions indexed across workspace projects and matter vaults.",
+                  title: dict.dashboard.vaultDocsTitle,
+                  description: dict.dashboard.vaultDocsDesc,
                   metricLabel: dict.dashboard.totalDocs,
                   metricValue: totalDocs,
                   values: docSeries.values,
                   labels: docSeries.labels,
                   forecastFrom: 5,
-                  unit: "docs",
+                  unit: dict.dashboard.docsUnit,
                 },
                 {
                   id: "runs",
-                  title: "Workflow & Playbook Runs",
-                  description:
-                    "Completed multi-step workflows and automated contract compliance playbook reviews.",
+                  title: dict.dashboard.wfPlaybookTitle,
+                  description: dict.dashboard.wfPlaybookDesc,
                   metricLabel: `${dict.dashboard.workflowRuns} + ${dict.dashboard.playbookRuns}`,
                   metricValue: totalAutomations,
                   values: automationSeries.values,
                   labels: automationSeries.labels,
                   forecastFrom: 5,
-                  unit: "runs",
+                  unit: dict.dashboard.runsUnit,
                 },
               ]}
             />
@@ -291,10 +295,10 @@ export default function Dashboard() {
                           style={{ borderColor: "var(--ib-line)" }}
                         >
                           <span className="dash-user-name" style={{ fontSize: 12, color: "var(--ib-ink)" }}>
-                            {ev.event_type.replace(/_/g, " ")}
+                            {dict.dashboard.eventTypes?.[ev.event_type] || ev.event_type.replace(/_/g, " ")}
                           </span>
                           <span className="dash-user-days" style={{ fontSize: 11, color: "var(--ib-muted)" }}>
-                            {new Date(ev.created_at).toLocaleString(undefined, {
+                            {new Date(ev.created_at).toLocaleString(dateLocale, {
                               month: "short",
                               day: "numeric",
                               hour: "2-digit",

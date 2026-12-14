@@ -55,6 +55,11 @@ export type InkOrbitFeaturesProps = {
   tag?: string;
   title?: string;
   reportCount?: number;
+  flowNodes?: readonly string[];
+  syncHubLabel?: string;
+  verifiedLabel?: string;
+  memoPrefix?: string;
+  windowPrefix?: string;
   collaboration?: Partial<InkFeatureCopy>;
   reports?: Partial<InkFeatureCopy>;
   integrations?: Partial<InkFeatures["integrations"]>;
@@ -185,6 +190,11 @@ export function InkOrbitFeatures({
   tag = D_FEATURES.tag,
   title = D_FEATURES.title,
   reportCount,
+  flowNodes,
+  syncHubLabel = "SYNC HUB",
+  verifiedLabel = "VERIFIED",
+  memoPrefix = "MEMO #",
+  windowPrefix = "Window",
   collaboration,
   reports,
   integrations,
@@ -249,20 +259,25 @@ export function InkOrbitFeatures({
                 brand={brand}
                 features={F}
                 reportCount={reportCount}
+                flowNodes={flowNodes}
+                verifiedLabel={verifiedLabel}
+                memoPrefix={memoPrefix}
                 uid={uid}
                 reduced={reduced}
                 inView={featIn}
               />
               <IntegrationsCard
                 copy={F.integrations}
+                syncHubLabel={syncHubLabel}
                 uid={uid}
                 reduced={reduced}
               />
-              <InsightsCard copy={F.insights} uid={uid + "m"} />
+              <InsightsCard copy={F.insights} windowPrefix={windowPrefix} uid={uid + "m"} />
               {extraCharts.map((chart) => (
                 <InsightsCard
                   key={chart.id}
                   copy={chart}
+                  windowPrefix={windowPrefix}
                   uid={uid + chart.id}
                 />
               ))}
@@ -481,6 +496,9 @@ function FlowCard({
   brand,
   features,
   reportCount,
+  flowNodes,
+  verifiedLabel = "VERIFIED",
+  memoPrefix = "MEMO #",
   uid,
   reduced,
   inView,
@@ -488,6 +506,9 @@ function FlowCard({
   brand: string;
   features: InkFeatures;
   reportCount?: number;
+  flowNodes?: readonly string[];
+  verifiedLabel?: string;
+  memoPrefix?: string;
   uid: string;
   reduced: boolean;
   inView: boolean;
@@ -507,11 +528,11 @@ function FlowCard({
   }, [reduced, inView]);
 
   const workflowInputs = [
-    { x: 54, y: 38, name: "Vault · Matter Contracts", short: "VAULT" },
-    { x: 108, y: 24, name: "Corpus · Indian Statutes", short: "LAWS" },
-    { x: 160, y: 40, name: "Assistant · Legal Q&A", short: "ASK" },
-    { x: 46, y: 98, name: "Playbooks · Risk Review", short: "RISKS" },
-    { x: 152, y: 116, name: "Calendar · GST/ROC/DPDPA", short: "DATES" },
+    { x: 54, y: 38, name: flowNodes?.[0] || "Vault · Matter Contracts", short: "VAULT" },
+    { x: 108, y: 24, name: flowNodes?.[1] || "Corpus · Indian Statutes", short: "LAWS" },
+    { x: 160, y: 40, name: flowNodes?.[2] || "Assistant · Legal Q&A", short: "ASK" },
+    { x: 46, y: 98, name: flowNodes?.[3] || "Playbooks · Risk Review", short: "RISKS" },
+    { x: 152, y: 116, name: flowNodes?.[4] || "Calendar · GST/ROC/DPDPA", short: "DATES" },
   ];
 
   const L1 = "M122,68 C196,68 210,100 262,100";
@@ -766,7 +787,7 @@ function FlowCard({
                         fill="var(--ib-muted)"
                         fontFamily="var(--ib-mono)"
                       >
-                        {"MEMO #" + reports}
+                        {memoPrefix + reports}
                       </text>
                       <rect
                         x="10"
@@ -825,7 +846,7 @@ function FlowCard({
                         fontWeight="600"
                         fontFamily="var(--ib-mono)"
                       >
-                        VERIFIED
+                        {verifiedLabel}
                       </text>
                     </>
                   )}
@@ -852,10 +873,12 @@ function FlowCard({
 
 function IntegrationsCard({
   copy,
+  syncHubLabel = "SYNC HUB",
   uid,
   reduced,
 }: {
   copy: InkFeatures["integrations"];
+  syncHubLabel?: string;
   uid: string;
   reduced: boolean;
 }) {
@@ -914,7 +937,7 @@ function IntegrationsCard({
               fill="var(--ib-soft)"
               fontFamily="var(--ib-sans)"
             >
-              SYNC HUB
+              {syncHubLabel}
             </text>
           </g>
 
@@ -1015,9 +1038,11 @@ function IntegrationsCard({
 
 function InsightsCard({
   copy,
+  windowPrefix = "Window",
   uid,
 }: {
   copy: InkChartSeries | InkFeatures["insights"];
+  windowPrefix?: string;
   uid: string;
 }) {
   const values = copy.values && copy.values.length > 0 ? copy.values : [0, 0];
@@ -1042,7 +1067,7 @@ function InsightsCard({
 
   const activePoint = points[idx] || [pad, h - pad];
   const activeVal = values[idx] ?? 0;
-  const activeLabel = copy.labels?.[idx] || `Window ${idx + 1}`;
+  const activeLabel = copy.labels?.[idx] || `${windowPrefix} ${idx + 1}`;
   const splitX = points[forecastFrom]?.[0] ?? w - pad;
   const gradId = uid + "g";
   const clipHist = uid + "ch";

@@ -204,9 +204,21 @@ function compactTopicHead(raw: string): string {
   return acc || cleaned.slice(0, 18);
 }
 
+export type SourceToOrbitOptions = {
+  locale?: string;
+  wordsSuffix?: string;
+  charsSuffix?: string;
+  vectorIndex?: string;
+  fullTextIndex?: string;
+  noSummaryText?: string;
+  indiaDefault?: string;
+  workspaceFallback?: string;
+};
+
 export function sourceToOrbitCase(
   src: KnowledgeSourceRecord,
   index: number,
+  options: SourceToOrbitOptions = {},
 ): OrbitCase {
   const palette = LEGAL_PALETTES[index % LEGAL_PALETTES.length];
   const parts = src.title.split(/\s*[—–-]\s*/);
@@ -220,25 +232,25 @@ export function sourceToOrbitCase(
   const words = text ? text.split(/\s+/).length : 0;
   const chars = text.length;
   const addedLabel = src.created_at
-    ? new Date(src.created_at).toLocaleDateString(undefined, {
+    ? new Date(src.created_at).toLocaleDateString(options.locale, {
         month: "short",
         day: "numeric",
         year: "numeric",
       })
-    : "Workspace";
+    : options.workspaceFallback || "Workspace";
 
   return {
     id: src.id,
     client: shortLaw,
     head: topicHead,
     line: src.title,
-    desc: text || "No summary text provided for this knowledge source.",
-    stat1: [words.toLocaleString(), "indexed words"],
-    stat2: [chars.toLocaleString(), "characters"],
-    role: src.jurisdiction || "India",
+    desc: text || options.noSummaryText || "No summary text provided for this knowledge source.",
+    stat1: [words.toLocaleString(options.locale), options.wordsSuffix || "indexed words"],
+    stat2: [chars.toLocaleString(options.locale), options.charsSuffix || "characters"],
+    role: src.jurisdiction || options.indiaDefault || "India",
     channels: src.qdrant_point_id
-      ? "Vector (Qdrant) + Full-Text"
-      : "Full-Text Corpus",
+      ? options.vectorIndex || "Vector (Qdrant) + Full-Text"
+      : options.fullTextIndex || "Full-Text Corpus",
     year: addedLabel,
     image: pickKnowledgeImage(src.title, index),
     focus: "50% 45%",
@@ -586,6 +598,44 @@ const CSS =
 
 /* ------------------------------------------------------------------ component */
 
+export type OrbitUiLabels = {
+  filesLabel: string;
+  addSourceBtn: string;
+  inspectLabel: string;
+  sourceLabel: string;
+  jurisdictionLabel: string;
+  indexLabel: string;
+  searchTopicBtn: string;
+  deleteBtn: string;
+  scrollHint: string;
+  emptyTitle: string;
+  emptyDesc: string;
+  prevFileLabel: string;
+  nextFileLabel: string;
+  closeViewLabel: string;
+  switchDark: string;
+  switchLight: string;
+};
+
+const DEFAULT_ORBIT_LABELS: OrbitUiLabels = {
+  filesLabel: "Files",
+  addSourceBtn: "+ Add Source",
+  inspectLabel: "Inspect",
+  sourceLabel: "Source",
+  jurisdictionLabel: "Jurisdiction",
+  indexLabel: "Index",
+  searchTopicBtn: "Search this topic",
+  deleteBtn: "Delete",
+  scrollHint: "Scroll or drag to browse · click a file to inspect",
+  emptyTitle: "No Knowledge Base Sources Found",
+  emptyDesc: "Upload statutes, internal playbooks, or firm policies to orbit them here.",
+  prevFileLabel: "Previous file",
+  nextFileLabel: "Next file",
+  closeViewLabel: "Close knowledge file view",
+  switchDark: "Switch to dark mode",
+  switchLight: "Switch to light mode",
+};
+
 export type LightwellCaseOrbitProps = {
   /** Stage height. Give it a definite length: it never reads a parent's height. */
   height?: number | string;
@@ -597,6 +647,8 @@ export type LightwellCaseOrbitProps = {
   subtitle?: string;
   /** Knowledge base cases / sources to orbit. */
   cases?: OrbitCase[];
+  /** Optional localized UI labels */
+  labels?: Partial<OrbitUiLabels>;
   /** Optional handler to open the Add Source modal. */
   onAddSource?: () => void;
   /** Optional handler when user clicks "Search in Corpus" inside an open source. */
@@ -684,11 +736,13 @@ export function LightwellCaseOrbit({
   studio = "SpecterAI",
   subtitle = "Workspace Knowledge Orbit",
   cases = LIGHTWELL_CASES,
+  labels: labelsProp,
   onAddSource,
   onSearchCase,
   onDeleteCase,
   className = "",
 }: LightwellCaseOrbitProps) {
+  const ui: OrbitUiLabels = { ...DEFAULT_ORBIT_LABELS, ...labelsProp };
   const N = cases.length;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -1200,14 +1254,14 @@ export function LightwellCaseOrbit({
         <div>
           <div style={{ fontSize: 30, marginBottom: 8 }}>⚖️</div>
           <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>
-            No Knowledge Base Sources Found
+            {ui.emptyTitle}
           </div>
           <div style={{ fontSize: 13, color: "var(--kc-dim)", marginBottom: 14 }}>
-            Upload statutes, internal playbooks, or firm policies to orbit them here.
+            {ui.emptyDesc}
           </div>
           {onAddSource && (
             <button type="button" className="kc-pill kc-cta" onClick={onAddSource}>
-              + Add Source
+              {ui.addSourceBtn}
             </button>
           )}
         </div>
@@ -1378,7 +1432,7 @@ export function LightwellCaseOrbit({
               <span className="kc-chip">
                 <i style={{ background: c.frame }} />
                 {c.client}
-                <b>Inspect</b>
+                <b>{ui.inspectLabel}</b>
               </span>
             </button>
           </div>
@@ -1396,7 +1450,7 @@ export function LightwellCaseOrbit({
             type="button"
             className="kc-pill kc-round"
             aria-label={
-              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+              theme === "dark" ? ui.switchLight : ui.switchDark
             }
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           >
@@ -1428,11 +1482,11 @@ export function LightwellCaseOrbit({
             className="kc-pill"
             onClick={() => openCase(active)}
           >
-            Files<sup>{N}</sup>
+            {ui.filesLabel}<sup>{N}</sup>
           </button>
           {onAddSource && (
             <button type="button" className="kc-pill" onClick={onAddSource}>
-              + Add Source
+              {ui.addSourceBtn}
             </button>
           )}
         </div>
@@ -1442,7 +1496,7 @@ export function LightwellCaseOrbit({
       <button
         type="button"
         className="kc-pill kc-round kc-close"
-        aria-label="Close knowledge file view"
+        aria-label={ui.closeViewLabel}
         onClick={closeCase}
       >
         <svg
@@ -1474,7 +1528,7 @@ export function LightwellCaseOrbit({
               </span>
             </div>
             <div className="kc-hint">
-              Scroll or drag to browse · click a file to inspect
+              {ui.scrollHint}
             </div>
           </div>
           <div className="kc-ticks" role="group" aria-label="Knowledge files">
@@ -1509,7 +1563,7 @@ export function LightwellCaseOrbit({
         >
           <div className="kc-eyebrow">
             <i style={{ background: det.frame }} />
-            Source {pad(dIdx + 1)} / {pad(N)} · {det.year}
+            {ui.sourceLabel} {pad(dIdx + 1)} / {pad(N)} · {det.year}
           </div>
           <h3 className="kc-h2">{det.client}</h3>
           <p className="kc-tag">{det.line}</p>
@@ -1530,11 +1584,11 @@ export function LightwellCaseOrbit({
           </div>
           <ul className="kc-rows">
             <li>
-              <span>Jurisdiction</span>
+              <span>{ui.jurisdictionLabel}</span>
               {det.role}
             </li>
             <li>
-              <span>Index</span>
+              <span>{ui.indexLabel}</span>
               {det.channels}
             </li>
           </ul>
@@ -1546,7 +1600,7 @@ export function LightwellCaseOrbit({
                   className="kc-pill kc-cta"
                   onClick={() => onSearchCase(det)}
                 >
-                  Search this topic <span aria-hidden="true">↗</span>
+                  {ui.searchTopicBtn} <span aria-hidden="true">↗</span>
                 </button>
               )}
               {onDeleteCase && det.id && (
@@ -1555,7 +1609,7 @@ export function LightwellCaseOrbit({
                   className="kc-pill kc-danger"
                   onClick={() => onDeleteCase(det)}
                 >
-                  Delete
+                  {ui.deleteBtn}
                 </button>
               )}
             </div>
@@ -1563,7 +1617,7 @@ export function LightwellCaseOrbit({
               <button
                 type="button"
                 className="kc-pill kc-round"
-                aria-label="Previous file"
+                aria-label={ui.prevFileLabel}
                 onClick={() => step(-1)}
               >
                 <svg
@@ -1580,7 +1634,7 @@ export function LightwellCaseOrbit({
               <button
                 type="button"
                 className="kc-pill kc-round"
-                aria-label="Next file"
+                aria-label={ui.nextFileLabel}
                 onClick={() => step(1)}
               >
                 <svg

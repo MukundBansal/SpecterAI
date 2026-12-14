@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useLanguage } from "../context/LanguageContext";
 import {
   Bell,
   CalendarCheck,
@@ -312,6 +313,9 @@ function readStorage<T>(key: string, fallback: T): T {
 
 export default function ComplianceCalendar() {
   const navigate = useNavigate();
+  const { lang, dict } = useLanguage();
+  const cc = dict.complianceCalendar;
+  const dateLocale = lang === "hi" ? "hi-IN" : "en-IN";
   const [today] = useState(() => new Date());
   const [activeMonth, setActiveMonth] = useState(
     () => new Date(today.getFullYear(), today.getMonth(), 1),
@@ -331,16 +335,24 @@ export default function ComplianceCalendar() {
     const years = Array.from(
       new Set([today.getFullYear(), today.getFullYear() + 1, activeMonth.getFullYear()]),
     );
+    const statutoryMap = cc.statutoryByTitle as Record<
+      string,
+      { title: string; statute: string; detail: string }
+    >;
     const map = new Map<string, ComplianceDeadline>();
     for (const yr of years) {
       for (let m = 0; m < 12; m++) {
         for (const item of buildMonthDeadlines(yr, m)) {
-          map.set(item.key, item);
+          const localized = statutoryMap[item.title];
+          map.set(
+            item.key,
+            localized ? { ...item, ...localized } : item,
+          );
         }
       }
     }
     return map;
-  }, [today, activeMonth]);
+  }, [today, activeMonth, cc]);
 
   // Effective notes = defaults + overrides
   const allNotes: CalendarNotes = useMemo(() => {
@@ -431,18 +443,18 @@ export default function ComplianceCalendar() {
         key: k,
         day: Number(k.slice(8, 10)),
         category,
-        title: note.text || "Compliance Reminder",
-        statute: isUneditedBase ? base.statute : "Custom Compliance Note",
+        title: note.text || cc.customNoteTitle,
+        statute: isUneditedBase ? base.statute : cc.customNoteStatute,
         detail: isUneditedBase
           ? base.detail
-          : "Custom pinned compliance reminder. Click any day on the calendar pad to edit or recolor.",
+          : cc.customNoteDetail,
         color: note.color ?? "yellow",
       });
     }
     return list.sort((a, b) => a.day - b.day);
-  }, [allNotes, activeMonthPrefix, defaultDeadlines, overrides, filter]);
+  }, [allNotes, activeMonthPrefix, defaultDeadlines, overrides, filter, cc]);
 
-  const monthLabel = activeMonth.toLocaleString("en-IN", {
+  const monthLabel = activeMonth.toLocaleString(dateLocale, {
     month: "long",
     year: "numeric",
   });
@@ -453,10 +465,10 @@ export default function ComplianceCalendar() {
     const [y, m, d] = key.split("-").map(Number);
     const targetMs = new Date(y, m - 1, d).getTime();
     const diff = Math.round((targetMs - todayMs) / (1000 * 60 * 60 * 24));
-    if (diff === 0) return "Due today";
-    if (diff === 1) return "Tomorrow";
-    if (diff > 1) return `In ${diff}d`;
-    return `${Math.abs(diff)}d ago`;
+    if (diff === 0) return cc.dueToday;
+    if (diff === 1) return cc.dueTomorrow;
+    if (diff > 1) return `${cc.dueInPrefix}${diff}${cc.dueInSuffix}`;
+    return `${Math.abs(diff)}${cc.dueAgoSuffix}`;
   };
 
   const pendingCount = monthReminders.filter((r) => !completed[r.key]).length;
@@ -466,9 +478,9 @@ export default function ComplianceCalendar() {
       {/* Header */}
       <div className="page-header" style={{ flexWrap: "wrap", gap: 16 }}>
         <div>
-          <h1 className="page-title">Compliance Calendar</h1>
+          <h1 className="page-title">{cc.title}</h1>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-dim)" }}>
-            Statutory reminders for Indian GST, ROC / MCA, and DPDPA 2023 deadlines. Click any date to edit or pin a note, or pull the sheet to tear off months.
+            {cc.subtitle}
           </p>
         </div>
 
@@ -501,7 +513,7 @@ export default function ComplianceCalendar() {
                     }}
                   />
                 )}
-                {cat === "ROC" ? "ROC / MCA" : cat}
+                {cat === "All" ? cc.allFilter : cc.categoryNames[cat]}
               </button>
             );
           })}
@@ -509,7 +521,7 @@ export default function ComplianceCalendar() {
             type="button"
             onClick={handleReset}
             className="btn btn-sm"
-            title="Restore default statutory deadlines"
+            title={cc.reset}
             style={{
               background: "transparent",
               borderColor: "rgba(60, 42, 30, 0.18)",
@@ -518,7 +530,7 @@ export default function ComplianceCalendar() {
             }}
           >
             <RotateCcw size={13} />
-            Reset
+            {cc.reset}
           </button>
         </div>
       </div>
@@ -540,16 +552,9 @@ export default function ComplianceCalendar() {
         }}
       >
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600, color: "#1c1917" }}>
-          <Bell size={14} /> Sticky Note Key:
+          <Bell size={14} /> {cc.stickyKeyLabel}
         </span>
-        {(
-          [
-            { cat: "GST" as Category, label: "Yellow — GST (GSTR-1, IFF, GSTR-3B, CMP-08, GSTR-9)" },
-            { cat: "ROC" as Category, label: "Blue — ROC / MCA (MSME-1, DPT-3, AOC-4, MGT-7, KYC)" },
-            { cat: "DPDPA" as Category, label: "Mint — DPDPA 2023 (Consent, Grievances, DPIA, Breach)" },
-            { cat: "Custom" as Category, label: "Pink — Custom / Urgent Filings" },
-          ]
-        ).map(({ cat, label }) => (
+        {(["GST", "ROC", "DPDPA", "Custom"] as Category[]).map((cat) => (
           <span key={cat} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span
               style={{
@@ -560,7 +565,7 @@ export default function ComplianceCalendar() {
                 border: "1px solid rgba(0,0,0,0.1)",
               }}
             />
-            {label}
+            {cc.colorLegend[cat]}
           </span>
         ))}
       </div>
@@ -584,6 +589,8 @@ export default function ComplianceCalendar() {
             onNotesChange={handleNotesChange}
             onMonthChange={(m) => setActiveMonth(m)}
             accent="#3c2a1e"
+            locale={dateLocale}
+            labels={cc.calendarUi}
             weekStartsOn={1}
           />
         </div>
@@ -625,7 +632,7 @@ export default function ComplianceCalendar() {
                 </h2>
               </div>
               <p style={{ margin: "3px 0 0", fontSize: 12, color: "#66615b" }}>
-                {pendingCount} pending · {monthReminders.length} total reminders
+                {pendingCount} {cc.pendingLabel} · {monthReminders.length} {cc.totalRemindersLabel}
               </p>
             </div>
             <button
@@ -640,13 +647,15 @@ export default function ComplianceCalendar() {
               }}
             >
               <MessageSquare size={13} />
-              Ask AI
+              {cc.askAi}
             </button>
           </div>
 
           {monthReminders.length === 0 ? (
             <div style={{ padding: "28px 12px", textAlign: "center", color: "#66615b", fontSize: 13 }}>
-              No {filter === "All" ? "" : `${filter} `}deadlines pinned in {monthLabel}. Click any date on the calendar pad to pin a reminder.
+              {cc.noRemindersBefore}{" "}
+              {filter === "All" ? "" : `(${cc.categoryNames[filter]}) `}
+              {monthLabel} {cc.noRemindersAfter} {cc.clickDateHint}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 500, overflowY: "auto" }}>
@@ -669,7 +678,7 @@ export default function ComplianceCalendar() {
                       <button
                         type="button"
                         onClick={() => toggleDone(item.key)}
-                        aria-label={isDone ? "Mark pending" : "Mark completed"}
+                        aria-label={isDone ? cc.markPending : cc.markDone}
                         style={{
                           background: "none",
                           border: "none",
@@ -706,10 +715,10 @@ export default function ComplianceCalendar() {
                               letterSpacing: "0.04em",
                             }}
                           >
-                            {item.category === "ROC" ? "ROC / MCA" : item.category}
+                            {cc.categoryNames[item.category]}
                           </span>
                           <span style={{ fontSize: 11, fontWeight: 600, color: "#66615b" }}>
-                            {pad2(item.day)} {activeMonth.toLocaleString("en-IN", { month: "short" })} · {daysUntilLabel(item.key)}
+                            {pad2(item.day)} {activeMonth.toLocaleString(dateLocale, { month: "short" })} · {daysUntilLabel(item.key)}
                           </span>
                         </div>
 

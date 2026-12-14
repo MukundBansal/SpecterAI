@@ -1,17 +1,18 @@
 import { useState, useEffect } from "react";
 import { chatApi, vaultApi, workflowsApi } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
+import { translations } from "../i18n/translations";
 import { useSpeechToText } from "../hooks/useSpeechToText";
 import SpeechMicButton from "../components/SpeechMicButton";
 import "./Workflows.css";
 
-const CATEGORY_OPTIONS = [
-  { value: "contracts", label: "Contracts" },
-  { value: "due_diligence", label: "M&A Diligence" },
-  { value: "compliance", label: "Regulatory" },
-  { value: "research", label: "Research" },
-  { value: "drafting", label: "Drafting" },
-  { value: "general", label: "Custom" },
+const CATEGORY_KEYS = [
+  "contracts",
+  "due_diligence",
+  "compliance",
+  "research",
+  "drafting",
+  "general",
 ];
 
 function getWorkflowIcon(category, name = "") {
@@ -124,8 +125,8 @@ function renderWorkflowInline(text) {
   return tokens;
 }
 
-function WorkflowReportView({ content }) {
-  if (!content) return <p style={{ color: "var(--text-muted)", margin: 0 }}>No output generated.</p>;
+function WorkflowReportView({ content, noOutputText = "No output generated." }) {
+  if (!content) return <p style={{ color: "var(--text-muted)", margin: 0 }}>{noOutputText}</p>;
 
   const cleaned = content
     .replace(/(?:\*[\s\t]*\+|\+[\s\t]*\*|\+[\s\t]*\+)/g, "**")
@@ -141,7 +142,7 @@ function WorkflowReportView({ content }) {
     const rawLine = lines[i];
     const trimmed = rawLine.trim();
 
-    if (!trimmed || !/[A-Za-z0-9]/.test(trimmed)) {
+    if (!trimmed || !/[\p{L}\p{N}]/u.test(trimmed)) {
       if (currentTable) { blocks.push(currentTable); currentTable = null; }
       if (currentList) { blocks.push(currentList); currentList = null; }
       continue;
@@ -198,7 +199,7 @@ function WorkflowReportView({ content }) {
     const numMatch = trimmed.match(/^([0-9]+)\.[ \t]+(.*)/);
     if (numMatch) {
       const numText = numMatch[2].trim();
-      if (numText && /[A-Za-z0-9]/.test(numText)) {
+      if (numText && /[\p{L}\p{N}]/u.test(numText)) {
         if (!currentList || currentList.type !== "number") {
           if (currentList) blocks.push(currentList);
           currentList = { type: "number", items: [] };
@@ -212,7 +213,7 @@ function WorkflowReportView({ content }) {
     const bulletMatch = trimmed.match(/^[•\*\-\+][ \t]+(.*)/);
     if (bulletMatch) {
       const itemText = bulletMatch[1].trim();
-      if (itemText && /[A-Za-z0-9]/.test(itemText)) {
+      if (itemText && /[\p{L}\p{N}]/u.test(itemText)) {
         if (!currentList || currentList.type !== "bullet") {
           if (currentList) blocks.push(currentList);
           currentList = { type: "bullet", items: [] };
@@ -379,6 +380,26 @@ export default function Workflows() {
 
   const findTemplateFor = (workflow) =>
     templates.find((t) => t.name.toLowerCase() === (workflow?.name || "").toLowerCase()) || null;
+
+  const localizedTemplate = (name) => dict.workflows.templateMap?.[name] || null;
+  const localizeFocusOption = (wfName, opt) => {
+    const enOpts = translations.en.workflows.templateMap?.[wfName]?.focus_options;
+    const targetOpts = localizedTemplate(wfName)?.focus_options;
+    if (enOpts && targetOpts) {
+      const idx = enOpts.indexOf(opt);
+      if (idx >= 0 && targetOpts[idx]) return targetOpts[idx];
+    }
+    return opt;
+  };
+  const localizeSteps = (wfName, rawSteps) => {
+    const mapped = localizedTemplate(wfName)?.step_labels;
+    if (mapped && mapped.length > 0) return mapped;
+    if (!rawSteps || rawSteps.length === 0) return dict.workflows.defaultSteps;
+    const enDefault = translations.en.workflows.defaultSteps;
+    return rawSteps.map((s, idx) =>
+      s === enDefault[idx] ? dict.workflows.defaultSteps[idx] : s,
+    );
+  };
 
   const addWorkflowFromTemplate = async (t) => {
     setCreating(t.name);
@@ -587,7 +608,7 @@ export default function Workflows() {
         language: lang,
       });
     } catch (err) {
-      setRunnerError(err.message || "Failed to export PDF");
+      setRunnerError(err.message || dict.workflows.exportPdfFailed);
     } finally {
       setExportingPdf(false);
     }
@@ -657,23 +678,29 @@ export default function Workflows() {
           </div>
         ) : (
           <div className="workflows-grid">
-            {templates.map((w) => (
+            {templates.map((w) => {
+              const loc = localizedTemplate(w.name);
+              const dispName = loc?.name || w.name;
+              const dispBadge = loc?.badge || dict.workflows.categories?.[w.category] || w.badge;
+              const dispDesc = loc?.description || w.description;
+              const dispSteps = loc?.step_labels || w.step_labels || dict.workflows.defaultSteps;
+              return (
               <div key={w.name} className="card workflow-card" style={{ display: "flex", flexDirection: "column" }}>
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                   <div className="workflow-icon">{getWorkflowIcon(w.category, w.name)}</div>
-                  <span className="workflow-cat-badge">{w.badge}</span>
+                  <span className="workflow-cat-badge">{dispBadge}</span>
                 </div>
 
-                <h3 className="workflow-title" style={{ marginTop: 6 }}>{w.name}</h3>
-                <p className="workflow-desc">{w.description}</p>
+                <h3 className="workflow-title" style={{ marginTop: 6 }}>{dispName}</h3>
+                <p className="workflow-desc">{dispDesc}</p>
 
                 {/* Pipeline Ribbon */}
                 <div className="workflow-pipeline-ribbon">
-                  {(w.step_labels || []).map((st, idx) => (
+                  {dispSteps.map((st, idx) => (
                     <span key={`${w.name}-${st}`} className="workflow-pipeline-node">
                       <span className="workflow-pipeline-num">{idx + 1}</span>
                       <span>{st}</span>
-                      {idx < w.step_labels.length - 1 && <span className="workflow-pipeline-arrow">→</span>}
+                      {idx < dispSteps.length - 1 && <span className="workflow-pipeline-arrow">→</span>}
                     </span>
                   ))}
                 </div>
@@ -694,7 +721,8 @@ export default function Workflows() {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )
       )}
@@ -724,7 +752,8 @@ export default function Workflows() {
           <div className="workflows-grid">
             {workflows.map((w) => {
               const tmpl = findTemplateFor(w);
-              const steps = w.step_labels || tmpl?.step_labels || ["Focus & Scope", "AI Analysis", "Report"];
+              const loc = localizedTemplate(w.name);
+              const steps = localizeSteps(w.name, w.step_labels || tmpl?.step_labels);
               const runCount = runCountFor(w.id);
 
               return (
@@ -736,8 +765,8 @@ export default function Workflows() {
                     </span>
                   </div>
 
-                  <h3 className="workflow-title" style={{ marginTop: 6 }}>{w.name}</h3>
-                  <p className="workflow-desc">{w.description || tmpl?.description || "Custom multi-step AI legal pipeline"}</p>
+                  <h3 className="workflow-title" style={{ marginTop: 6 }}>{loc?.name || w.name}</h3>
+                  <p className="workflow-desc">{loc?.description || w.description || tmpl?.description || dict.workflows.customFallbackDesc}</p>
 
                   <div className="workflow-pipeline-ribbon">
                     {steps.map((st, idx) => (
@@ -789,13 +818,15 @@ export default function Workflows() {
         ) : (
           <div className="card workflow-history-card">
             {runs.map((r) => {
-              const dateStr = new Date(r.created_at).toLocaleString("en-IN", {
+              const dateStr = new Date(r.created_at).toLocaleString(lang === "hi" ? "hi-IN" : "en-IN", {
                 dateStyle: "medium",
                 timeStyle: "short",
               });
               const output = r.collected_values?.final_output || "";
-              const focus = r.collected_values?.inputs?.focus || "Standard";
-              const wfName = r.collected_values?.workflow_name || "Workflow Execution";
+              const rawWfName = r.collected_values?.workflow_name || "";
+              const wfName = (rawWfName && localizedTemplate(rawWfName)?.name) || rawWfName || dict.workflows.workflowExecutionFallback;
+              const rawFocus = r.collected_values?.inputs?.focus;
+              const focus = rawFocus ? localizeFocusOption(rawWfName, rawFocus) : dict.workflows.standardFocus;
               const docName = r.collected_values?.document_name;
 
               return (
@@ -877,9 +908,9 @@ export default function Workflows() {
                     value={customCategory}
                     onChange={(e) => setCustomCategory(e.target.value)}
                   >
-                    {CATEGORY_OPTIONS.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
+                    {CATEGORY_KEYS.map((catVal) => (
+                      <option key={catVal} value={catVal}>
+                        {dict.workflows.categories[catVal]}
                       </option>
                     ))}
                   </select>
@@ -948,9 +979,9 @@ export default function Workflows() {
             {/* Header */}
             <div className="workflow-modal-header">
               <div>
-                <h2 className="workflow-modal-title">{activeWorkflow.name}</h2>
+                <h2 className="workflow-modal-title">{localizedTemplate(activeWorkflow.name)?.name || activeWorkflow.name}</h2>
                 <div className="workflow-modal-subtitle">
-                  {activeWorkflow.description || dict.workflows.modalSubtitle}
+                  {localizedTemplate(activeWorkflow.name)?.description || activeWorkflow.description || dict.workflows.modalSubtitle}
                 </div>
               </div>
               <button
@@ -965,20 +996,25 @@ export default function Workflows() {
             {/* Modal Body */}
             <div className="workflow-modal-body">
               {/* Step Tracker */}
-              <div className="workflow-step-tracker">
-                <div className="workflow-step-pill completed">
-                  <div className="workflow-step-indicator">✓</div>
-                  <span>1. {runnerSteps[0] || "Focus & Scope"}</span>
-                </div>
-                <div className={`workflow-step-pill ${isRunning ? "running" : activeRunResult ? "completed" : ""}`}>
-                  <div className="workflow-step-indicator">{activeRunResult ? "✓" : "2"}</div>
-                  <span>2. {runnerSteps[1] || "AI Analysis"}</span>
-                </div>
-                <div className={`workflow-step-pill ${activeRunResult ? "completed" : ""}`}>
-                  <div className="workflow-step-indicator">{activeRunResult ? "✓" : "3"}</div>
-                  <span>3. {runnerSteps[2] || "Report"}</span>
-                </div>
-              </div>
+              {(() => {
+                const localizedRunnerSteps = localizeSteps(activeWorkflow.name, runnerSteps);
+                return (
+                  <div className="workflow-step-tracker">
+                    <div className="workflow-step-pill completed">
+                      <div className="workflow-step-indicator">✓</div>
+                      <span>1. {localizedRunnerSteps[0] || dict.workflows.defaultSteps[0]}</span>
+                    </div>
+                    <div className={`workflow-step-pill ${isRunning ? "running" : activeRunResult ? "completed" : ""}`}>
+                      <div className="workflow-step-indicator">{activeRunResult ? "✓" : "2"}</div>
+                      <span>2. {localizedRunnerSteps[1] || dict.workflows.defaultSteps[1]}</span>
+                    </div>
+                    <div className={`workflow-step-pill ${activeRunResult ? "completed" : ""}`}>
+                      <div className="workflow-step-indicator">{activeRunResult ? "✓" : "3"}</div>
+                      <span>3. {localizedRunnerSteps[2] || dict.workflows.defaultSteps[2]}</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {runnerError && (
                 <div style={{ color: "#c0392b", fontSize: 13, padding: "10px 14px", background: "rgba(192,57,43,0.08)", borderRadius: 8, border: "1px solid rgba(192,57,43,0.2)" }}>
@@ -1002,7 +1038,7 @@ export default function Workflows() {
                     >
                       {runnerOptions.map((opt) => (
                         <option key={opt} value={opt}>
-                          {opt}
+                          {localizeFocusOption(activeWorkflow.name, opt)}
                         </option>
                       ))}
                       <option value="__custom__">{dict.workflows.customFocusPh}</option>
@@ -1164,7 +1200,10 @@ export default function Workflows() {
                   </div>
 
                   <div className="workflow-output-box">
-                    <WorkflowReportView content={activeRunResult.collected_values?.final_output || ""} />
+                    <WorkflowReportView
+                      content={activeRunResult.collected_values?.final_output || ""}
+                      noOutputText={dict.workflows.noOutput}
+                    />
                   </div>
                 </div>
               )}

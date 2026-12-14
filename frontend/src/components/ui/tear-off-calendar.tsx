@@ -19,6 +19,62 @@ export interface CalendarNote {
 /** Notes by day, keyed "YYYY-MM-DD" */
 export type CalendarNotes = Record<string, CalendarNote>;
 
+export interface CalendarUiLabels {
+  sheetPrefix: string;
+  todayBtn: string;
+  pinnedBadge: string;
+  pinnedNotesTitle: string;
+  emptyNote: string;
+  morePrefix: string;
+  moreSuffix: string;
+  nothingPinnedPrefix: string;
+  nothingPinnedSuffix: string;
+  editNotePrefix: string;
+  pinNotePrefix: string;
+  onDaySuffix: string;
+  pinAction: string;
+  pullToTear: string;
+  notePlaceholder: string;
+  noteColorAria: string;
+  removeNote: string;
+  cancel: string;
+  save: string;
+  close: string;
+  putBackAria: string;
+  tearOffAria: string;
+  noteDialogAria: string;
+  noteAria: string;
+  goToPrefix: string;
+}
+
+const DEFAULT_CALENDAR_LABELS: CalendarUiLabels = {
+  sheetPrefix: "Sheet",
+  todayBtn: "Today",
+  pinnedBadge: "pinned",
+  pinnedNotesTitle: "Pinned notes",
+  emptyNote: "Empty note",
+  morePrefix: "+",
+  moreSuffix: "more",
+  nothingPinnedPrefix: "Nothing pinned in",
+  nothingPinnedSuffix: "yet.",
+  editNotePrefix: "Edit the note",
+  pinNotePrefix: "Pin a note",
+  onDaySuffix: "on the",
+  pinAction: "Pin a note",
+  pullToTear: "Pull to tear off",
+  notePlaceholder: "Write a note…",
+  noteColorAria: "Note color",
+  removeNote: "Remove note",
+  cancel: "Cancel",
+  save: "Save",
+  close: "Close",
+  putBackAria: "Put the last sheet back",
+  tearOffAria: "Tear off this month",
+  noteDialogAria: "Note for this day",
+  noteAria: "Note",
+  goToPrefix: "Go to",
+};
+
 export interface TearOffCalendarProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Month on the first sheet of the pad; defaults to the current month */
   defaultMonth?: Date;
@@ -36,6 +92,8 @@ export interface TearOffCalendarProps extends React.HTMLAttributes<HTMLDivElemen
   accent?: string;
   /** Any BCP 47 locale; month and weekday names come from Intl */
   locale?: string;
+  /** Localized UI labels */
+  labels?: Partial<CalendarUiLabels>;
   /** 0 = Sunday, 1 = Monday */
   weekStartsOn?: 0 | 1;
   fontFamily?: string;
@@ -741,12 +799,14 @@ interface StickyProps {
   editable: boolean;
   fresh: boolean;
   leaving: boolean;
+  noteAria: string;
+  notePlaceholder: string;
   inputRef?: React.Ref<HTMLTextAreaElement>;
   onChange?: (text: string) => void;
   onSave?: () => void;
 }
 
-function Sticky({ note, tilt, editable, fresh, leaving, inputRef, onChange, onSave }: StickyProps) {
+function Sticky({ note, tilt, editable, fresh, leaving, noteAria, notePlaceholder, inputRef, onChange, onSave }: StickyProps) {
   const [from, to] = NOTE_COLORS[note.color ?? "yellow"] ?? NOTE_COLORS.yellow;
   const length = note.text.length;
   const size = length <= 16 ? 33 : length <= 38 ? 28 : length <= 62 ? 24 : 21;
@@ -760,10 +820,10 @@ function Sticky({ note, tilt, editable, fresh, leaving, inputRef, onChange, onSa
           readOnly={!editable}
           tabIndex={editable ? 0 : -1}
           aria-hidden={!editable}
-          aria-label="Note"
+          aria-label={noteAria}
           maxLength={NOTE_MAX}
           spellCheck={false}
-          placeholder={editable ? "Write a note…" : ""}
+          placeholder={editable ? notePlaceholder : ""}
           style={{ fontSize: size }}
           onChange={(e) => onChange?.(e.target.value)}
           onKeyDown={(e) => {
@@ -786,6 +846,7 @@ interface FaceProps {
   month: number;
   weekStartsOn: 0 | 1;
   names: Names;
+  labels: CalendarUiLabels;
   todayKey: string;
   selectedKey: string;
   notes: CalendarNotes;
@@ -805,7 +866,7 @@ interface FaceProps {
 }
 
 const SheetFace = React.memo(function SheetFace(props: FaceProps) {
-  const { year, month, weekStartsOn, names, todayKey, selectedKey, notes, interactive, zoomKey, zoomOpen, draft, fresh, leaving, onDay, onJump, onDraft, onPin, onSave, onCancel, onRemove } = props;
+  const { year, month, weekStartsOn, names, labels, todayKey, selectedKey, notes, interactive, zoomKey, zoomOpen, draft, fresh, leaving, onDay, onJump, onDraft, onPin, onSave, onCancel, onRemove } = props;
   const view = React.useRef<HTMLDivElement>(null);
   const layer = React.useRef<HTMLDivElement>(null);
   const grid = React.useRef<HTMLDivElement>(null);
@@ -912,12 +973,12 @@ const SheetFace = React.memo(function SheetFace(props: FaceProps) {
           <h3 className="text-[27px] font-bold leading-none tracking-[-0.035em] min-[760px]:text-[30px]">
             {names.monthsLong[month]} <span className="font-light text-muted-foreground">{year}</span>
           </h3>
-          <span className="hidden text-[11px] font-semibold uppercase tracking-[.14em] text-muted-foreground min-[420px]:block">Sheet {pad2(month + 1)}/12</span>
+          <span className="hidden text-[11px] font-semibold uppercase tracking-[.14em] text-muted-foreground min-[420px]:block">{labels.sheetPrefix} {pad2(month + 1)}/12</span>
         </div>
 
         <div className="toc-soft mt-3 grid grid-cols-12 text-center text-[11px] font-medium">
           {names.monthsShort.map((label, i) => (
-            <button key={i} type="button" className="toc-tick" aria-current={i === month} aria-label={`Go to ${names.monthsLong[i]}`} disabled={!interactive} tabIndex={interactive ? 0 : -1} onClick={() => onJump(i)}>
+            <button key={i} type="button" className="toc-tick" aria-current={i === month} aria-label={`${labels.goToPrefix} ${names.monthsLong[i]}`} disabled={!interactive} tabIndex={interactive ? 0 : -1} onClick={() => onJump(i)}>
               <span className="hidden min-[520px]:inline">{label}</span>
               <span className="min-[520px]:hidden">{names.monthsNarrow[i]}</span>
             </button>
@@ -955,7 +1016,7 @@ const SheetFace = React.memo(function SheetFace(props: FaceProps) {
                     data-toc-day={cell.key}
                     disabled={!interactive}
                     tabIndex={interactive ? (cell.key === selectedKey ? 0 : -1) : -1}
-                    aria-label={`${names.weekdaysLong[cell.weekday]}, ${names.monthsLong[month]} ${cell.day}${note ? `. Note: ${note.text || "empty"}` : ""}`}
+                    aria-label={`${names.weekdaysLong[cell.weekday]}, ${names.monthsLong[month]} ${cell.day}${note ? `. ${labels.noteAria}: ${note.text || labels.emptyNote}` : ""}`}
                     onClick={() => onDay(cell.key)}
                   />
                 )}
@@ -969,6 +1030,8 @@ const SheetFace = React.memo(function SheetFace(props: FaceProps) {
                     editable={active && editing}
                     fresh={active && fresh}
                     leaving={active && leaving}
+                    noteAria={labels.noteAria}
+                    notePlaceholder={labels.notePlaceholder}
                     inputRef={active ? input : undefined}
                     onChange={active ? (text) => onDraft({ ...note, text }) : undefined}
                     onSave={active ? onSave : undefined}
@@ -978,7 +1041,7 @@ const SheetFace = React.memo(function SheetFace(props: FaceProps) {
                   <div className="toc-slot">
                     <button type="button" className="toc-ghost" tabIndex={editing ? 0 : -1} onClick={onPin}>
                       <PushPin weight="fill" style={{ fontSize: 34, color: "var(--toc-accent)" }} />
-                      Pin a note
+                      {labels.pinAction}
                     </button>
                   </div>
                 )}
@@ -988,13 +1051,13 @@ const SheetFace = React.memo(function SheetFace(props: FaceProps) {
         </div>
 
         <p className="toc-soft toc-pull pointer-events-none flex h-5 shrink-0 items-end justify-center gap-1.5 text-[9.5px] font-semibold uppercase leading-none tracking-[.2em] text-muted-foreground">
-          <CaretDoubleDown weight="bold" /> Pull to tear off
+          <CaretDoubleDown weight="bold" /> {labels.pullToTear}
         </p>
 
         <div className="toc-glass bg-card/[0.36]" aria-hidden onClick={onSave} />
       </div>
 
-      <div className="toc-ui" data-on={editing} role={zoomKey ? "dialog" : undefined} aria-label={zoomKey ? "Note for this day" : undefined}>
+      <div className="toc-ui" data-on={editing} role={zoomKey ? "dialog" : undefined} aria-label={zoomKey ? labels.noteDialogAria : undefined}>
         <div className="absolute inset-x-0 flex justify-center" style={{ top: TEAR_Y + 9 }}>
           <p className="rounded-full border border-border bg-background/[0.78] px-3.5 py-1 text-[12.5px] font-semibold tracking-[-0.01em] text-foreground backdrop-blur-xl">
             {zoomKey ? `${names.weekdaysLong[zoomWeekday]}, ${names.monthsLong[month]} ${zoomDay}` : ""}
@@ -1004,7 +1067,7 @@ const SheetFace = React.memo(function SheetFace(props: FaceProps) {
           <div className="toc-bar flex items-center gap-1 rounded-full border border-border bg-background/[0.78] p-1.5 text-foreground shadow-[0_14px_30px_-14px_rgba(0,0,0,.45)] backdrop-blur-xl">
             {draft ? (
               <>
-                <div className="flex items-center gap-1.5 px-1.5" role="group" aria-label="Note color">
+                <div className="flex items-center gap-1.5 px-1.5" role="group" aria-label={labels.noteColorAria}>
                   {COLOR_NAMES.map((name) => (
                     <button
                       key={name}
@@ -1019,23 +1082,23 @@ const SheetFace = React.memo(function SheetFace(props: FaceProps) {
                   ))}
                 </div>
                 <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-                <button type="button" className="toc-tool" aria-label="Remove note" title="Remove note" tabIndex={editing ? 0 : -1} onClick={onRemove}>
+                <button type="button" className="toc-tool" aria-label={labels.removeNote} title={labels.removeNote} tabIndex={editing ? 0 : -1} onClick={onRemove}>
                   <Trash />
                 </button>
-                <button type="button" className="toc-tool" aria-label="Cancel" title="Cancel (Esc)" tabIndex={editing ? 0 : -1} onClick={onCancel}>
+                <button type="button" className="toc-tool" aria-label={labels.cancel} title={`${labels.cancel} (Esc)`} tabIndex={editing ? 0 : -1} onClick={onCancel}>
                   <X />
                 </button>
                 <button type="button" className="toc-tool toc-primary" tabIndex={editing ? 0 : -1} onClick={onSave}>
-                  <Check weight="bold" /> Save
+                  <Check weight="bold" /> {labels.save}
                 </button>
               </>
             ) : (
               <>
                 <button type="button" className="toc-tool px-3.5 text-[14px] font-medium" tabIndex={editing ? 0 : -1} onClick={onCancel}>
-                  Close
+                  {labels.close}
                 </button>
                 <button ref={pinButton} type="button" className="toc-tool toc-primary" tabIndex={editing ? 0 : -1} onClick={onPin}>
-                  <PushPin weight="fill" /> Pin a note
+                  <PushPin weight="fill" /> {labels.pinAction}
                 </button>
               </>
             )}
@@ -1064,6 +1127,7 @@ export function TearOffCalendar({
   onTear,
   accent = "#ff3d4a",
   locale = "en-US",
+  labels: labelsProp,
   weekStartsOn = 0,
   fontFamily = FONT,
   noteFontFamily = NOTE_FONT,
@@ -1072,6 +1136,10 @@ export function TearOffCalendar({
   style,
   ...props
 }: TearOffCalendarProps) {
+  const ui = React.useMemo(
+    () => ({ ...DEFAULT_CALENDAR_LABELS, ...labelsProp }),
+    [labelsProp],
+  );
   const [now] = React.useState(() => today ?? new Date());
   const [base] = React.useState(() => {
     const d = defaultMonth ?? now;
@@ -1305,7 +1373,7 @@ export function TearOffCalendar({
             </span>
             {!onTodayView && (
               <button type="button" onClick={goToday} className="toc-side-btn rounded-full bg-white/[0.15] px-3 py-1 text-[11.5px] font-semibold normal-case tracking-normal text-white">
-                Today
+                {ui.todayBtn}
               </button>
             )}
           </div>
@@ -1316,12 +1384,12 @@ export function TearOffCalendar({
             </div>
             <div className="min-w-0 min-[760px]:mt-3 min-[760px]:text-center">
               <p className="truncate text-[17px] font-medium uppercase tracking-[.2em] min-[760px]:text-[18px]">{names.weekdaysLong[selectedWeekday]}</p>
-              <p className="mt-0.5 text-[12.5px] text-white/75 min-[760px]:hidden">{onTodayView && selectedKey === todayKey ? "Today" : names.monthsLong[vm]} · {monthNotes.length} pinned</p>
+              <p className="mt-0.5 text-[12.5px] text-white/75 min-[760px]:hidden">{onTodayView && selectedKey === todayKey ? ui.todayBtn : names.monthsLong[vm]} · {monthNotes.length} {ui.pinnedBadge}</p>
             </div>
           </div>
 
           <div className="relative mt-auto hidden pt-5 min-[760px]:block">
-            <p className="text-[13.5px] font-semibold">Pinned notes</p>
+            <p className="text-[13.5px] font-semibold">{ui.pinnedNotesTitle}</p>
             {monthNotes.length ? (
               <ul className="mt-1.5 space-y-0.5">
                 {monthNotes.slice(0, 3).map(({ key, day, note }) => (
@@ -1329,14 +1397,14 @@ export function TearOffCalendar({
                     <button type="button" onClick={() => openDay(key)} className="toc-side-btn -mx-1.5 flex w-[calc(100%+12px)] items-center gap-2 rounded-lg px-1.5 py-1 text-left text-[12.5px] text-white/90">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: NOTE_COLORS[note.color ?? "yellow"][1], boxShadow: "0 1px 2px rgba(0,0,0,.25)" }} />
                       <span className="w-5 shrink-0 font-semibold tabular-nums">{pad2(day)}</span>
-                      <span className="truncate italic">{note.text || "Empty note"}</span>
+                      <span className="truncate italic">{note.text || ui.emptyNote}</span>
                     </button>
                   </li>
                 ))}
-                {monthNotes.length > 3 && <li className="px-0 pt-0.5 text-[12px] text-white/[0.65]">+{monthNotes.length - 3} more</li>}
+                {monthNotes.length > 3 && <li className="px-0 pt-0.5 text-[12px] text-white/[0.65]">{ui.morePrefix}{monthNotes.length - 3} {ui.moreSuffix}</li>}
               </ul>
             ) : (
-              <p className="mt-1.5 text-[12.5px] italic text-white/70">Nothing pinned in {names.monthsLong[vm]} yet.</p>
+              <p className="mt-1.5 text-[12.5px] italic text-white/70">{ui.nothingPinnedPrefix ? `${ui.nothingPinnedPrefix} ` : ""}{names.monthsLong[vm]} {ui.nothingPinnedSuffix}</p>
             )}
           </div>
 
@@ -1346,7 +1414,7 @@ export function TearOffCalendar({
             className="toc-side-btn relative mt-3 flex items-center justify-between rounded-none border-b border-white/70 pb-2 pt-1 text-left text-[13.5px] italic text-white min-[760px]:mt-4"
             style={{ background: "transparent" }}
           >
-            {notes[selectedKey] ? "Edit the note" : "Pin a note"} on the {selectedDay}
+            {notes[selectedKey] ? ui.editNotePrefix : ui.pinNotePrefix} {ui.onDaySuffix} {selectedDay}
             <span className="grid h-6 w-6 place-items-center rounded-full border border-white/90 text-[12px] not-italic">
               <Plus weight="bold" />
             </span>
@@ -1382,7 +1450,7 @@ export function TearOffCalendar({
                   hint={idx === 0}
                   locked={!!zoomKey}
                   stubShape={STUB_SHAPES[torn % STUB_SHAPES.length]}
-                  loose={<SheetFace year={m.getFullYear()} month={m.getMonth()} weekStartsOn={weekStartsOn} names={names} todayKey={todayKey} selectedKey={isTop ? selectedKey : ""} notes={notes} interactive={false} zoomKey={null} zoomOpen={false} draft={null} fresh={false} leaving={false} onDay={onDay} onJump={jumpToMonth} onDraft={onDraft} onPin={onPin} onSave={onSave} onCancel={onCancel} onRemove={onRemove} />}
+                  loose={<SheetFace year={m.getFullYear()} month={m.getMonth()} weekStartsOn={weekStartsOn} names={names} labels={ui} todayKey={todayKey} selectedKey={isTop ? selectedKey : ""} notes={notes} interactive={false} zoomKey={null} zoomOpen={false} draft={null} fresh={false} leaving={false} onDay={onDay} onJump={jumpToMonth} onDraft={onDraft} onPin={onPin} onSave={onSave} onCancel={onCancel} onRemove={onRemove} />}
                   onTorn={handleTorn}
                   onFallen={handleFallen}
                 >
@@ -1391,6 +1459,7 @@ export function TearOffCalendar({
                     month={m.getMonth()}
                     weekStartsOn={weekStartsOn}
                     names={names}
+                    labels={ui}
                     todayKey={todayKey}
                     selectedKey={isTop ? selectedKey : ""}
                     notes={notes}
@@ -1424,7 +1493,7 @@ export function TearOffCalendar({
               className="absolute inset-x-0 top-0 flex items-center justify-between rounded-t-[11px] px-2"
               style={{ height: STRIP, zIndex: 25, background: `linear-gradient(180deg, color-mix(in srgb, ${accent} 84%, #fff), ${accent} 55%, color-mix(in srgb, ${accent} 80%, #000))`, boxShadow: "inset 0 1px 0 rgba(255,255,255,.4), 0 2px 4px rgba(0,0,0,.22)" }}
             >
-              <button type="button" className="toc-strip-btn" aria-label="Put the last sheet back" title="Put the last sheet back" disabled={!!zoomKey} onClick={() => putBack()}>
+              <button type="button" className="toc-strip-btn" aria-label={ui.putBackAria} title={ui.putBackAria} disabled={!!zoomKey} onClick={() => putBack()}>
                 <CaretLeft weight="bold" />
               </button>
               <span aria-hidden className="flex items-center gap-10 min-[760px]:gap-16">
@@ -1432,7 +1501,7 @@ export function TearOffCalendar({
                   <span key={i} className="h-2.5 w-2.5 rounded-full" style={{ background: "radial-gradient(circle at 35% 30%, #fff, #c9ccd3 45%, #7d818a)", boxShadow: "0 1px 1.5px rgba(0,0,0,.4)" }} />
                 ))}
               </span>
-              <button type="button" className="toc-strip-btn" aria-label="Tear off this month" title="Tear off this month" disabled={!!zoomKey} onClick={() => tearOff()}>
+              <button type="button" className="toc-strip-btn" aria-label={ui.tearOffAria} title={ui.tearOffAria} disabled={!!zoomKey} onClick={() => tearOff()}>
                 <CaretRight weight="bold" />
               </button>
             </div>

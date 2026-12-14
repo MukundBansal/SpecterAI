@@ -8,17 +8,9 @@ import {
   sourceToOrbitCase,
 } from "@/components/ui/lightwell-case-orbit";
 
-const SAMPLE_QUERIES = [
-  "Section 420 IPC Cheating and inducement",
-  "Anticipatory bail under Section 438 CrPC",
-  "Breach of contract damages under Section 73",
-  "Duties of directors under Companies Act Section 166",
-  "Article 14 right to equality and arbitrariness",
-  "Dishonour of cheque Section 138 Negotiable Instruments",
-];
-
 export default function Knowledge() {
-  const { dict } = useLanguage();
+  const { lang, dict } = useLanguage();
+  const dateLocale = lang === "hi" ? "hi-IN" : undefined;
   const [sources, setSources] = useState([]);
   const [corpusStats, setCorpusStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -116,8 +108,19 @@ export default function Knowledge() {
   );
 
   const orbitCases = useMemo(
-    () => filtered.map((s, idx) => sourceToOrbitCase(s, idx)),
-    [filtered],
+    () =>
+      filtered.map((s, idx) =>
+        sourceToOrbitCase(s, idx, {
+          locale: dateLocale,
+          wordsSuffix: dict.knowledge.wordsSuffix,
+          charsSuffix: dict.knowledge.charsSuffix,
+          vectorIndex: dict.knowledge.vectorIndex,
+          fullTextIndex: dict.knowledge.fullTextIndex,
+          noSummaryText: dict.knowledge.noSummaryText,
+          indiaDefault: dict.knowledge.indiaDefault,
+        }),
+      ),
+    [filtered, dateLocale, dict.knowledge],
   );
 
   return (
@@ -174,7 +177,7 @@ export default function Knowledge() {
         {/* Quick sample queries */}
         <div className="corpus-sample-row">
           <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)" }}>{dict.knowledge.quickQueriesLabel}</span>
-          {SAMPLE_QUERIES.map((q, i) => (
+          {(dict.knowledge.sampleQueries || []).map((q, i) => (
             <button
               key={i}
               type="button"
@@ -348,9 +351,10 @@ export default function Knowledge() {
           <LightwellCaseOrbit
             height={580}
             defaultTheme="light"
-            studio="SpecterAI Knowledge"
-            subtitle={`${filtered.length} ${filtered.length === 1 ? "file" : "files"} indexed · Click any card to inspect`}
+            studio={`SpecterAI ${dict.knowledge.title}`}
+            subtitle={`${filtered.length} ${dict.knowledge.filesLabel} · ${dict.knowledge.orbitSubtitle}`}
             cases={orbitCases}
+            labels={dict.knowledge}
             onAddSource={() => setShowAdd(true)}
             onSearchCase={(c) => {
               setQueryText(c.line);

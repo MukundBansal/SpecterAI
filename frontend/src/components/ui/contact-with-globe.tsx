@@ -730,7 +730,7 @@ export default function ContactWithGlobe({
       setSubmitted(true);
     } catch (err) {
       setSubmitError(
-        err instanceof Error ? err.message : "Failed to save your message. Please try again.",
+        err instanceof Error ? err.message : dict.contact.sendError,
       );
     } finally {
       setSubmitting(false);
@@ -965,7 +965,7 @@ export default function ContactWithGlobe({
                   disabled={submitting}
                   className="w-fit h-11 px-8 rounded-full font-semibold text-xs uppercase tracking-widest bg-[#3c2a1e] hover:bg-[#2a1c14] disabled:opacity-60 text-[#faf7f2] group"
                 >
-                  {submitting ? "Sending..." : dict.contact.submit}
+                  {submitting ? dict.contact.sending : dict.contact.submit}
                   <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </Button>
               </>
